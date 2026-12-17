@@ -113,7 +113,7 @@ export function mountClubPlayers(club, year, current) {
       const scheduleStatus = document.createElement('p');
       scheduleStatus.setAttribute('role', 'status');
       matches.append(scheduleStatus);
-      result.append(stats.total, recentPlayerMatches(selected.name, [entry]), matches, seriesList([entry], rosters, stats.forGroup));
+      result.append(stats.total, recentPlayerMatches(selected.name, [entry], { season: year, includeFriendlies: false }), matches, seriesList([entry], rosters, stats.forGroup));
       if (year === current) result.append(teamMatchCalendar([entry], { player: true, playerName: selected.name }));
       const search = setupMatchResults(matches, { showCalendar: true });
       void search(year, { entries: [], teams: new Set(), leagueIds: new Set(), playerEntries: [entry] }, true);
