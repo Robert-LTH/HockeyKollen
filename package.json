@@ -12,7 +12,8 @@
     "prebuild": "npm run refresh -- --ensure",
     "generate:client": "node scripts/generate-swehockey.mjs",
     "check:client": "node scripts/generate-swehockey.mjs --check",
-    "refresh": "node --use-system-ca scripts/refresh.ts"
+    "refresh": "node --use-system-ca scripts/refresh.ts",
+    "refresh:history": "node --use-system-ca scripts/refresh-history.ts"
   },
   "dependencies": {
     "entities": "^9.0.0",
