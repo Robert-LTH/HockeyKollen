@@ -9,7 +9,9 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "predev": "python3 ensure_index.py",
-    "prebuild": "python3 ensure_index.py"
+    "prebuild": "python3 ensure_index.py",
+    "generate:client": "node scripts/generate-swehockey.mjs",
+    "check:client": "node scripts/generate-swehockey.mjs --check"
   },
   "dependencies": {
     "ical.js": "2.2.1",
@@ -21,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "playwright": "^1.65.2",
     "typescript": "^7.0.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.4",
+    "yaml": "^2.9.1"
   }
 }
