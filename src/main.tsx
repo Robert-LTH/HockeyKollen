@@ -6,10 +6,12 @@ import { palette, palettes, mode, setTheme } from './theme'
 
 const filters = [['all', 'Alla'], ['players', 'Spelare'], ['clubs', 'Klubbar']] as const
 type Filter = typeof filters[number][0]
+type LiveTeam = { team: string, league: string, path: string }
 interface SearchActions {
   connect(callbacks: {
     favorites(cards: Card[]): void
     results(cards: Card[], message: string, more?: boolean): void
+    live(label: string, teams: LiveTeam[]): void
     error(message: string): void
     saved(id: string, saved: boolean): void
   }): Filter
@@ -20,6 +22,7 @@ interface SearchActions {
 }
 
 function SearchPanel() {
+  const [live, setLive] = useState<{ label: string, teams: LiveTeam[] }>({ label: '', teams: [] })
   const [message, setMessage] = useState('')
   const [more, setMore] = useState(false)
   const [results, setResults] = useState<List>({ revision: 0, cards: [] })
@@ -38,6 +41,7 @@ function SearchPanel() {
           setMessage(message)
           setMore(more)
         },
+        live: (label, teams) => setLive({ label, teams }),
         error: setMessage,
         saved: (id, saved) => setResults(list => ({
           ...list, cards: list.cards.map(card => card.id === id ? { ...card, saved } : card)
@@ -81,6 +85,14 @@ function SearchPanel() {
       <section className="output" id="search-output" aria-labelledby="heading" hidden={!message}>
         <h2 id="heading">Sökresultat</h2>
         <p id="status" role="status">{message}</p>
+        {live.label && <p role="status">{live.label}</p>}
+        {live.teams.length > 0 && <ul>
+          {live.teams.map(({ team, league, path }) => (
+            <li key={path}>
+              <a href={'https://stats.swehockey.se' + path}>{team} · {league}</a>
+            </li>
+          ))}
+        </ul>}
         <Results list={results} />
         <button id="more" type="button" hidden={!more} onClick={() => {
           flushSync(() => actions?.showMore())

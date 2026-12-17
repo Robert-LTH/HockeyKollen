@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "test:browser": "npm run build && playwright test",
+    "test:browser": "tsc && vite build && playwright test",
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "predev": "python3 ensure_index.py",
+    "prebuild": "python3 ensure_index.py"
   },
   "dependencies": {
     "ical.js": "2.2.1",

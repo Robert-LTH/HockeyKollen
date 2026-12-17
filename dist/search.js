@@ -398,7 +398,42 @@ function updateMatches() {
   matchResults(Number(season.value), targets, active);
 }
 
+// A name alone is not a Swehockey identifier. Resolve it locally first and
+// only query the public club/roster pages for a single current-season match.
+let liveRequest = 0;
+async function lookupLive() {
+  const request = ++liveRequest;
+  view.live('', []);
+  const query = normalize(input.value);
+  if (!submitted || !rows || Number(season.value) !== currentSeason || query.length < 2) return;
+
+  const matches = rows.filter(row => (filter === 'all' || filter === row.type) && row.key.includes(query));
+  const exact = matches.filter(row => row.key === query);
+  const candidates = exact.length ? exact : matches;
+  if (candidates.length !== 1) return;
+  const row = candidates[0];
+  const player = row.type === 'players' ? row : undefined;
+  const paths = calendarClubPaths(row, player);
+  if (!paths.length && !row.entries.length) return;
+
+  view.live('Kontrollerar trupper hos Swehockey…', []);
+  try {
+    const { entries, rosters, incomplete } = await discoverCalendarEntries(row.entries, paths, player?.name);
+    if (request !== liveRequest) return;
+    const teams = entries.filter(entry => {
+      const roster = rosters?.get(entry.path);
+      return roster && (!player || roster.has(player.name.normalize('NFC').toLocaleLowerCase('sv')));
+    }).map(({ team, league, path }) => ({ team, league, path }));
+    view.live(teams.length
+      ? 'Trupper hos Swehockey för ' + row.name + (incomplete ? ' (delvis hämtade)' : '')
+      : 'Kunde inte bekräfta aktuella trupper hos Swehockey. Visar registret.', teams);
+  } catch {
+    if (request === liveRequest) view.live('Swehockey kunde inte nås. Visar registret.', []);
+  }
+}
+
 function update() {
+  void lookupLive();
   updateMatches();
   limit = 30;
   render();
@@ -414,6 +449,7 @@ export function search(submit) {
 }
 
 export function changeSeason() {
+  void lookupLive();
   limit = 30;
   void updateSeasonIndex();
   for (const card of document.querySelectorAll('.player-details[open], #favorite-results .player-details')) {
@@ -499,6 +535,7 @@ async function loadIndex() {
     failed = true;
   }
   if (rows) {
+    void lookupLive();
     void updateSeasonIndex();
     const archivedFavoriteYears = new Set(favorites.map(favorite => favorite.season)
       .filter(year => Number.isInteger(year) && year !== currentSeason));
