@@ -1,0 +1,183 @@
+openapi: 3.0.3
+info:
+  title: Swehockey – Hockeykollens inofficiella klientkontrakt
+  version: 1.0.0
+  description: |
+    Publika läsanrop som används av Hockeykollen. Verifierade 2026-12-17.
+    HTML behöver tolkas av klienten. Kontrollera innehållet även vid HTTP 200.
+    Hämta identifierare från webbplatsens länkar. Fragment som #JON används lokalt.
+servers:
+  - url: https://stats.swehockey.se
+paths:
+  /:
+    get:
+      operationId: getHome
+      summary: Distrikt och aktuella serier
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /District/{district}:
+    get:
+      operationId: getDistrict
+      summary: Distriktets klubbar
+      parameters:
+        - $ref: '#/components/parameters/District'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /District/{district}/{club}/ScheduleAndResults/Overview/{seriesId}:
+    get:
+      operationId: getClubOverview
+      summary: Föreningens tävlingar
+      parameters:
+        - $ref: '#/components/parameters/District'
+        - name: club
+          in: path
+          required: true
+          schema: { type: string, minLength: 1 }
+          example: JonstorpsIFIshF
+        - $ref: '#/components/parameters/SeriesId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /GamesByDate/{day}/ByGroup/null:
+    get:
+      operationId: getGamesByDate
+      summary: Dagens matcher per grupp
+      parameters:
+        - name: day
+          in: path
+          required: true
+          schema: { type: string, format: date }
+          example: '2026-12-12'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /ScheduleAndResults/Overview/{seriesId}:
+    get:
+      operationId: getSeriesOverview
+      summary: Serieöversikt
+      parameters:
+        - $ref: '#/components/parameters/SeriesId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /ScheduleAndResults/Schedule/{seriesId}:
+    get:
+      operationId: getSchedule
+      summary: Spelschema
+      parameters:
+        - $ref: '#/components/parameters/SeriesId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /ScheduleAndResults/Live/{seriesId}:
+    get:
+      operationId: getLive
+      summary: Pågående matcher
+      parameters:
+        - $ref: '#/components/parameters/SeriesId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /ScheduleAndResults/Standings/{seriesId}:
+    get:
+      operationId: getStandings
+      summary: Tabell
+      parameters:
+        - $ref: '#/components/parameters/SeriesId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /Teams/Info/TeamRoster/{seriesId}:
+    get:
+      operationId: getTeamRoster
+      summary: Spelartrupper
+      parameters:
+        - $ref: '#/components/parameters/SeriesId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /Teams/Info/PlayersByTeam/{seriesId}:
+    get:
+      operationId: getPlayersByTeam
+      summary: Spelarstatistik per lag
+      parameters:
+        - $ref: '#/components/parameters/SeriesId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /Game/LineUps/{gameId}:
+    get:
+      operationId: getLineUps
+      summary: Laguppställningar
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /Game/Events/{gameId}:
+    get:
+      operationId: getEvents
+      summary: Matchhändelser
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /Game/Reports/{gameId}:
+    get:
+      operationId: getReports
+      summary: Länkar till rapporter
+      parameters:
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '200': { $ref: '#/components/responses/Html' }
+        default: { $ref: '#/components/responses/Error' }
+  /Game/Reports/{reportType}/{gameId}:
+    get:
+      operationId: downloadReport
+      summary: Hämta en PDF från rapportlistan
+      parameters:
+        - name: reportType
+          in: path
+          required: true
+          description: Använd rapportnamnet i länken från getReports.
+          schema: { type: string, pattern: '^[A-Za-z]+$' }
+          example: OfficialGameReport
+        - $ref: '#/components/parameters/GameId'
+      responses:
+        '200':
+          description: Kontrollera att Content-Type är application/pdf före visning.
+          content:
+            application/pdf:
+              schema: { type: string, format: binary }
+        default: { $ref: '#/components/responses/Error' }
+components:
+  parameters:
+    District:
+      name: district
+      in: path
+      required: true
+      schema: { type: string, minLength: 1 }
+      example: Skane
+    SeriesId:
+      name: seriesId
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[0-9]+$' }
+      example: '21603'
+    GameId:
+      name: gameId
+      in: path
+      required: true
+      schema: { type: string, pattern: '^[0-9]+$' }
+      example: '1194470'
+  responses:
+    Html:
+      description: HTML-sida från Swehockey
+      content:
+        text/html:
+          schema: { type: string }
+    Error:
+      description: Oväntat HTTP-svar. Felkroppen har inget garanterat format.
