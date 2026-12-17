@@ -7,9 +7,7 @@
     "test:browser": "tsc && vite build && playwright test",
     "dev": "vite",
     "build": "tsc && vite build",
-    "preview": "vite preview",
-    "predev": "python3 ensure_index.py",
-    "prebuild": "python3 ensure_index.py"
+    "preview": "vite preview"
   },
   "dependencies": {
     "ical.js": "2.2.1",
