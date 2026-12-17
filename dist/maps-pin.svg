@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 32">
+  <clipPath id="pin">
+    <path clip-rule="evenodd" d="M12 1A11 11 0 0 0 1 12c0 7 8 12 10 18q1 2 2 0c2-6 10-11 10-18A11 11 0 0 0 12 1ZM12 7.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 1 1 0-9Z"/>
+  </clipPath>
+  <g clip-path="url(#pin)">
+    <path fill="#34a853" d="M0 0h24v32H0z"/>
+    <path fill="#4285f4" d="M0 0h24v2L4 24H0z"/>
+    <path fill="#fbbc04" d="M0 0h19L0 22z"/>
+    <path fill="#ea4335" d="M0 0h19l-9 10L0 2z"/>
+    <path fill="#1a73e8" d="M0 0h2l9 9L0 22z"/>
+  </g>
+</svg>

@@ -1,0 +1,148 @@
+import { categories } from './categories.js';
+import { addCalendar, calendarTeams, importCalendar, removeCalendar, syncCalendar, teamCalendars } from './manager.js';
+import { localStart } from './parser.js';
+import { providers } from './providers.js';
+
+const filterKey = 'hockeykollen.activity-filters.v1';
+const providerName = id => providers.find(provider => provider.id === id)?.name ?? 'ICS-fil';
+
+function node(tag, value = '') {
+  const item = document.createElement(tag);
+  item.textContent = value;
+  return item;
+}
+
+function control(text, callback) {
+  const item = node('button', text);
+  item.type = 'button';
+  item.addEventListener('click', callback);
+  return item;
+}
+
+function labeledInput(type, text) {
+  const input = node('input');
+  input.type = type;
+  if (type === 'file') input.accept = '.ics,text/calendar';
+  const label = node('label');
+  label.append(input, ' ' + text);
+  return [label, input];
+}
+
+function filters() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(filterKey));
+    if (Array.isArray(saved)) return new Set(saved);
+  } catch { /* Use defaults if settings are unavailable. */ }
+  return new Set(Object.keys(categories));
+}
+
+export function calendarSettings(entries, onChange) {
+  const panel = node('details');
+  panel.className = 'external-calendar-settings';
+  const content = node('div');
+  const status = node('p');
+  status.setAttribute('role', 'status');
+  panel.append(node('summary', 'Kalenderinställningar'), status, content);
+  const selected = filters();
+  const fieldset = node('fieldset');
+  fieldset.append(node('legend', 'Visa i kalendern'));
+  for (const [type, name] of Object.entries(categories)) {
+    const [label, input] = labeledInput('checkbox', name);
+    input.checked = selected.has(type);
+    input.onchange = () => {
+      if (input.checked) selected.add(type);
+      else selected.delete(type);
+      try { localStorage.setItem(filterKey, JSON.stringify([...selected])); } catch { /* Session setting. */ }
+      publish();
+    };
+    fieldset.append(label);
+  }
+
+  let teams = [];
+  let data = [];
+  let active;
+  function publish() {
+    onChange(data.flatMap(({ team, records }) => records.filter(record => !record.disabled)
+      .flatMap(record => record.events.map(event => ({ event, team, provider: providerName(record.provider) })))),
+    selected);
+  }
+
+  function render() {
+    content.replaceChildren(fieldset);
+    for (const { team, records } of data) {
+      const section = node('fieldset');
+      section.append(node('legend', team.name));
+      const list = node('ul');
+      for (const record of records) {
+        const item = node('li');
+        const timestamp = record.syncedAt ? (record.fallback ? ' · Publicerad ' : ' · Senast synkad ') + localStart(record.syncedAt) : ' · Inte synkad';
+        const message = record.failed ? ' · Hämtningen misslyckades. Prova att importera en ICS-fil.'
+          : record.fallback ? ' · Visar senast publicerade kalender' : '';
+        item.append(node('span', (record.name ?? providerName(record.provider)) +
+          (record.disabled ? ' · Avstängd' : timestamp + message)));
+        if (record.disabled) {
+          item.append(control('Aktivera', () => perform(() => addCalendar(team, record.url))));
+        } else {
+          if (record.url) item.append(control('Uppdatera', () => perform(() => syncCalendar(record, true))));
+          else {
+            const [label, file] = labeledInput('file', 'Ersätt ICS-fil');
+            file.onchange = () => file.files[0] && perform(() => importCalendar(team, file.files[0], record));
+            item.append(label);
+          }
+          item.append(control(record.builtIn ? 'Stäng av' : 'Ta bort', () => perform(() => removeCalendar(record))));
+        }
+        list.append(item);
+      }
+      const form = node('form');
+      const address = node('input');
+      address.type = 'text';
+      address.inputMode = 'url';
+      address.autocomplete = 'off';
+      address.required = true;
+      const label = node('label', 'Kalenderadress');
+      label.append(address);
+      const [websiteLabel, website] = labeledInput('checkbox', 'Adressen är lagets kalendersida');
+      const add = node('button', 'Lägg till');
+      add.type = 'submit';
+      form.append(label, websiteLabel, add);
+      form.onsubmit = event => {
+        event.preventDefault();
+        void perform(() => addCalendar(team, address.value, website.checked));
+      };
+      const [fileLabel, file] = labeledInput('file', 'Importera ICS-fil');
+      file.onchange = () => file.files[0] && perform(() => importCalendar(team, file.files[0]));
+      section.append(list, form, fileLabel);
+      content.append(section);
+    }
+  }
+
+  async function read() {
+    data = await Promise.all(teams.map(async team => ({ team, records: await teamCalendars(team) })));
+    publish();
+    render();
+  }
+
+  function perform(task) {
+    if (active) return active;
+    content.inert = true;
+    status.textContent = 'Uppdaterar kalenderuppgifter…';
+    active = Promise.resolve().then(task).then(read).then(() => { status.textContent = ''; })
+      .catch(() => { status.textContent = 'Kalenderåtgärden misslyckades. Kontrollera adressen eller ICS-filen och försök igen.'; })
+      .finally(() => { active = undefined; content.inert = false; });
+    return active;
+  }
+
+  return {
+    panel,
+    refresh(force = false) {
+      return perform(async () => {
+        teams = await calendarTeams(entries);
+        await read();
+        for (const { records } of data) {
+          for (const record of records) await syncCalendar(record, force);
+        }
+      });
+    }
+  };
+}
+

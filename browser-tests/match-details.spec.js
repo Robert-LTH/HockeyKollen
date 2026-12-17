@@ -1,0 +1,72 @@
+import { test, expect } from 'playwright/test';
+
+const eventPage = `<div id="groupStandingResultContent"><table>
+<tr><td class="tdInfoArea">Live · Game time: 23:10</td></tr>
+<tr><th class="tdSubTitle"><h3>1st period</h3></th></tr>
+<tr><td>00:00</td><td>GK In</td><td>AAA</td><td>1. A, Alex</td></tr>
+<tr><th class="tdSubTitle"><h3>2nd period</h3></th></tr>
+<tr><td>22:30</td><td>2 min</td><td>AAA</td><td>8. A, Sam</td><td>Tripping (22:30 - 24:30)</td></tr>
+<tr><td>23:00</td><td>TO</td><td>BBB</td><td>Timeout</td></tr>
+<tr><td>20:00</td><td>2 min</td><td>BBB</td><td>4. B, Kim</td><td>Roughing (20:00 - 22:00)</td></tr>
+</table></div>`;
+
+test('newest game events first, independent period collapse and active penalties above details', async ({ page }) => {
+  await page.addInitScript(markup => {
+    const fetch = window.fetch.bind(window);
+    window.fetch = (input, options) => String(input) === 'https://stats.swehockey.se/Game/Events/123'
+      ? Promise.resolve(new Response(markup, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }))
+      : fetch(input, options);
+  }, eventPage);
+  await page.goto('/?test');
+  await page.evaluate(async () => {
+    const { matchDetails, livePenaltyOverview } = await import('/match-details.js');
+    document.body.replaceChildren(livePenaltyOverview('/Game/Events/123'), matchDetails('/Game/Events/123'));
+  });
+  const penalties = page.locator('.live-penalties');
+  await expect(penalties).toBeVisible();
+  await expect(penalties.locator('li')).toHaveCount(1);
+  await expect(penalties.locator('li')).toContainText('AAA · 8. A, Sam · 2 min · Tripping · 1:20 kvar');
+  await page.getByText('Matchdetaljer', { exact: true }).click();
+  await page.getByRole('button', { name: 'Händelser', exact: true }).click();
+  const period = page.locator('.event-period[data-period="2"]');
+  await expect(period.locator('time')).toHaveText(['23:00', '22:30', '20:00']);
+  await expect(period).toHaveAttribute('open', '');
+  await period.locator('summary').click();
+  await expect(period.locator('ol')).toBeHidden();
+  await page.locator('.event-period[data-period="1"] summary').click();
+  await expect(page.locator('.event-period[data-period="1"] time')).toBeVisible();
+});
+
+
+test('player totals and group statistics distinguish goals, assists and penalties', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const { playerStatistics } = await import('/player-statistics.js');
+    const original = window.fetch.bind(window);
+    const markup = '<div id="groupStandingResultContent"><table><tr><th class="tdSubTitle"><h3>1st period</h3></th></tr>' +
+      '<tr><td>01:05</td><td>1-0 (EQ)</td><td>AAA</td><td>3. Test, Sam<span>(1)</span><div>4. Test, Kim</div></td></tr>' +
+      '<tr><td>02:10</td><td>2-0 (EQ)</td><td>AAA</td><td>4. Test, Kim<div>3. Test, Sam</div></td></tr>' +
+      '<tr><td>03:20</td><td>2 min</td><td>AAA</td><td>3. Test, Sam</td></tr></table></div>';
+    window.fetch = (input, options) => {
+      const url = String(input);
+      if (url.includes('player-stats/99999')) return Promise.resolve(Response.json({ AAA: { 'Sam Test': { G:'1', A:'1', TP:'2', PIM:'2' } } }));
+      if (url.includes('matches/99999')) return Promise.resolve(Response.json([['2026-11-12', 'AAA - BBB', '2 - 0', '', '/Game/Events/99999']]));
+      if (url.includes('Game/Events/99999')) return Promise.resolve(new Response(markup));
+      return original(input, options);
+    };
+    const path = '/Teams/Info/TeamRoster/99999#AAA';
+    const player = { name: 'Sam Test', entries: [{ team: 'AAA', path }] };
+    const stats = playerStatistics(player, new Map([[path, [player]]]));
+    document.body.replaceChildren(stats.total, stats.forGroup('99999'));
+  });
+  const cards = page.locator('.statistics-card');
+  await expect(cards).toHaveCount(2);
+  for (const card of await cards.all()) {
+    for (const [label, time] of [['Mål','01:05'], ['Assist','02:10'], ['Utvisningsminuter','03:20']]) {
+      await card.getByRole('button', { name: new RegExp(label) }).click();
+      await expect(card.locator('li')).toHaveText([new RegExp(time)]);
+    }
+    await card.getByRole('button', { name: /Poäng/ }).click();
+    await expect(card.locator('li')).toHaveCount(2);
+  }
+});

@@ -1,0 +1,15 @@
+{
+  "name": "hockeykollen",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "test:browser": "playwright test"
+  },
+  "dependencies": {
+    "ical.js": "2.2.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "teams": [
+    {
+      "id": "jonstorps-if-2011",
+      "clubKey": "JonstorpsIFIshF",
+      "clubName": "Jonstorps IF IshF",
+      "birthYear": 2011,
+      "teamName": "Jonstorp Team 11",
+      "rosters": [
+        "/Teams/Info/TeamRoster/21603#JON",
+        "/Teams/Info/TeamRoster/21605#JON"
+      ],
+      "calendars": [
+        {
+          "id": "laget",
+          "provider": "laget-se",
+          "website": "https://www.laget.se/JIFTeam11",
+          "url": "https://cal.laget.se/JIFTeam11.ics",
+          "visibility": "public",
+          "verificationStatus": "verified",
+          "snapshot": "jonstorps-if-2011.json"
+        }
+      ]
+    },
+    {
+      "id": "jonstorps-if-2012",
+      "clubKey": "JonstorpsIFIshF",
+      "clubName": "Jonstorps IF IshF",
+      "birthYear": 2012,
+      "teamName": "Jonstorp Team 12",
+      "rosters": [
+        "/Teams/Info/TeamRoster/21606#JON"
+      ],
+      "calendars": [
+        {
+          "id": "laget",
+          "provider": "laget-se",
+          "website": "https://www.laget.se/JIFTeam12",
+          "url": "https://cal.laget.se/JIFTeam12.ics",
+          "visibility": "public",
+          "verificationStatus": "verified",
+          "snapshot": "jonstorps-if-2012.json"
+        }
+      ]
+    }
+  ]
+}
