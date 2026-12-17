@@ -11,3 +11,4 @@ dist/player-stats/
 dist/standings/
 dist/player-history/
 dist/data/calendars/
+/build/

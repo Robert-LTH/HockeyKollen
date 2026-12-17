@@ -1,4 +1,4 @@
-const shellCache = 'hockeykollen-shell-v1';
+const shellCache = 'hockeykollen-shell-v2';
 const shellFiles = [
   "./calendar-refresh.js",
   "./calendar.js",
@@ -22,27 +22,29 @@ const shellFiles = [
   "./search.js",
   "./series.js",
   "./swehockey-matches.js",
-  "./themes.js",
+  "./app.js",
   "./",
   "./index.html",
   "./style.css",
   "./manifest.webmanifest",
-  "./data/calendars/match-links.json",
   "./data/team-calendars.json"
 ];
 const shellPaths = new Set(shellFiles.map(path => new URL(path, self.registration.scope).href));
+
+const matchLinks = new URL('./data/calendars/match-links.json', self.registration.scope).href;
 
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(shellCache).then(async cache => {
     const requests = [...shellPaths].map(url => new Request(url, { cache: 'reload' }));
     await cache.addAll(requests);
+    await cache.add(matchLinks).catch(() => {});
     await self.skipWaiting();
   }));
 });
 
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || !shellPaths.has(request.url)) return;
+  if (request.method !== 'GET' || (!shellPaths.has(request.url) && request.url !== matchLinks)) return;
   event.respondWith((async () => {
     const cache = await caches.open(shellCache);
     try {
@@ -59,7 +61,9 @@ const cacheName = 'hockeykollen-notifications-v1';
 const stateUrl = new URL('notification-state', self.registration.scope);
 let queue = Promise.resolve();
 
-self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+self.addEventListener('activate', event => event.waitUntil(Promise.all([
+  self.clients.claim(), caches.delete('hockeykollen-shell-v1')
+])));
 
 async function updateBadge(count) {
   try {

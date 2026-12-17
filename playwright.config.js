@@ -9,8 +9,8 @@ export default defineConfig({
     url: 'http://127.0.0.1:8765'
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: process.env.HK_BROWSER_CHANNEL } },
-    { name: 'android', use: { ...devices['Pixel 7'], channel: process.env.HK_BROWSER_CHANNEL } },
+    { name: 'desktop', use: { ...devices['Desktop Chrome'], channel: process.env.HK_BROWSER_CHANNEL || 'chromium' } },
+    { name: 'android', use: { ...devices['Pixel 7'], channel: process.env.HK_BROWSER_CHANNEL || 'chromium' } },
     { name: 'ios', use: { ...devices['iPhone 13'] } }
   ]
 });

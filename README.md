@@ -4,7 +4,9 @@
 
 ## Arkitektur
 
-Klienten serveras direkt från `dist/`. `dist/calendar/providers.js` känner igen leverantörer och tar fram en ICS-adress. Lägg till en adapter i listan `providers` för en ny tjänst. Adaptern kan åsidosätta `canHandle`, `discover`, `resolveCalendarUrl` och `fetchEvents`. Ange dynamiska länkar direkt om leverantören ger dig en prenumerationsadress som saknar filändelse. För kalendersidor som kan hämtas i webbläsaren kan adaptern hitta länkar i sidans HTML. CORS och inloggning hos leverantören styr vilka sidor och adresser som kan läsas.
+Klienten byggs med React, TypeScript och Vite. `src/main.tsx` innehåller sökpanelen och inställningarna. `src/Results.tsx` visar sökträffar och favoriter. `dist/` är Vites publika källkatalog. Där finns CSS, data och de befintliga JavaScript-modulerna för bland annat matchvyer och kalender. `dist/search.js` kopplar söklogiken till React och fyller de expanderade detaljvyerna.
+
+ `dist/calendar/providers.js` känner igen leverantörer och tar fram en ICS-adress. Lägg till en adapter i listan `providers` för en ny tjänst. Adaptern kan åsidosätta `canHandle`, `discover`, `resolveCalendarUrl` och `fetchEvents`. Ange dynamiska länkar direkt om leverantören ger dig en prenumerationsadress som saknar filändelse. För kalendersidor som kan hämtas i webbläsaren kan adaptern hitta länkar i sidans HTML. CORS och inloggning hos leverantören styr vilka sidor och adresser som kan läsas.
 
 Parsern använder den lokalt medföljande versionen av ical.js. Vid en uppgradering, installera det låsta paketet och kopiera `node_modules/ical.js/dist/ical.min.js` till `dist/calendar/vendor/ical.js`, tillsammans med paketets LICENSE. Aktivitetskategorierna styrs i `categories.js`. Matchkalendern använder Swehockeys tider, resultat och matchdetaljer när en extern match kan kopplas entydigt till ett lag och en officiell match.
 
@@ -35,6 +37,8 @@ Det här repot innehåller källkoden, inte den publicerade sajtens genererade s
 
 1. Kör `npm ci` och `npm test`.
 2. Kör `python3 refresh.py` om du behöver ett lokalt match- och spelarindex från Swehockey. Utan det indexet är de vyerna inte kompletta.
-3. Kör `python3 -m http.server 8080 --directory dist` och öppna `http://localhost:8080`.
+3. Kör `npm run dev` och öppna adressen som Vite skriver ut.
+
+Kör `npm run build` efter datagenerering och publicera innehållet i `build/`. Bygget typkontrollerar TypeScript och kopierar aktuella data från `dist/`. Testa produktionsbygget med `npm run preview`, även för offlineanvändning. Webbläsartesterna bygger klienten och använder ett separat testregister.
 
 `python3 refresh_history.py --help` visar hur säsongsdata kan genereras lokalt. Publika kalendersnapshots kan genereras separat med `node scripts/sync-calendars.mjs` enligt avsnittet ovan.
