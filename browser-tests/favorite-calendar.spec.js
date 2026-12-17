@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
 import { test, expect } from 'playwright/test';
 
-const index = JSON.parse(readFileSync(new URL('../dist/index-data.json', import.meta.url), 'utf8'));
-const [name, team, , , roster] = index.players.find(row => row[4] === '/Teams/Info/TeamRoster/21603#JON');
+const name = 'Test, Robin'
+const team = 'Jonstorps IF IshF'
+const roster = '/Teams/Info/TeamRoster/21603#JON'
 
 test('player card shows live games and finds opponents beyond the latest five completed games', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-12T12:00Z') });
