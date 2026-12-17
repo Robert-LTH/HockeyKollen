@@ -1,15 +1,12 @@
 """Refresh the public club directory, rosters and schedules linked from Swehockey."""
 import concurrent.futures
 import datetime
-import html
-import json
-from pathlib import Path
 import re
 import time
 from urllib.request import urlopen
 
-ORIGIN = 'https://stats.swehockey.se'
-OUTPUT = Path(__file__).resolve().parent / 'dist' / 'index-data.json'
+from swehockey.common import ORIGIN, OUTPUT, clean, write_json
+
 
 def fetch(path):
     for attempt in range(3):
@@ -20,9 +17,6 @@ def fetch(path):
             if attempt == 2:
                 raise
             time.sleep(attempt + 1)
-
-def clean(markup):
-    return ' '.join(html.unescape(re.sub(r'<[^>]+>', '', markup)).split())
 
 def district(job):
     path, name = job
@@ -117,12 +111,6 @@ def schedule(series):
         game_link = re.search(r'/Game/Events/\d+', cells[time_index + 2])
         games.append((date, teams, score, clean(cells[-1]), game_link[0] if game_link else ''))
     return series, sorted(games)
-
-
-def write_json(path, data):
-    temporary = path.with_suffix('.tmp')
-    temporary.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
-    temporary.replace(path)
 
 
 def standings(series):

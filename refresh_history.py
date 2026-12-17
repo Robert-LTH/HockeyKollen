@@ -12,7 +12,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from refresh import ORIGIN, OUTPUT, clean, write_json
+from swehockey.common import ORIGIN, OUTPUT, clean, write_json
 
 GROUP_HEADING = re.compile(
     r'<td\b[^>]*\bcolspan="5"[^>]*>\s*<a href="/ScheduleAndResults/(?:Overview|Schedule|Live)/(\d+)">',
