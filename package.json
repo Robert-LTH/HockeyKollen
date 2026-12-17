@@ -8,17 +8,21 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "predev": "python3 ensure_index.py",
-    "prebuild": "python3 ensure_index.py",
+    "predev": "npm run refresh -- --ensure",
+    "prebuild": "npm run refresh -- --ensure",
     "generate:client": "node scripts/generate-swehockey.mjs",
-    "check:client": "node scripts/generate-swehockey.mjs --check"
+    "check:client": "node scripts/generate-swehockey.mjs --check",
+    "refresh": "node --use-system-ca scripts/refresh.ts"
   },
   "dependencies": {
+    "entities": "^9.0.0",
     "ical.js": "2.2.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "unicode-case-folding": "^2.1.0"
   },
   "devDependencies": {
+    "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "playwright": "^1.65.2",
