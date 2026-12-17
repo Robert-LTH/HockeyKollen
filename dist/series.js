@@ -1,3 +1,4 @@
+import { client } from './swehockey.generated.js';
 import { matchLink, matchNotes } from './calendar/manager.js';
 import { calendarSettings } from './calendar/settings.js';
 import { calendarLink, localStart, matchCalendarNote } from './calendar/parser.js';
@@ -817,6 +818,8 @@ export function seriesList(entries, rosters, groupStatistics, restoredSeries, di
               if (groups.length) break;
               groups = await loadData(`${swehockey}/ScheduleAndResults/${view}/${id}`, {
                 parse: markup => readStandings(new DOMParser().parseFromString(markup, 'text/html')),
+                transport: (_, options) => (view === 'Standings' ? client.getStandings : client.getSeriesOverview)(
+                  String(id), options),
                 request: { credentials: 'omit', referrerPolicy: 'no-referrer' }
               }).catch(error => {
                 if (view === 'Overview') throw error;

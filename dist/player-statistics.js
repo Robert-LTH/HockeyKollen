@@ -1,8 +1,9 @@
+import { client } from './swehockey.generated.js';
 import { loadData } from './data-cache.js';
 import { gameRow, getGames, seriesLabel } from './series.js';
 import { playerEvents } from './match-details.js';
 import { normalize } from './player-search.js';
-import { currentSchedule, swehockey } from './swehockey-matches.js';
+import { currentSchedule } from './swehockey-matches.js';
 
 const cache = new Map();
 const historicalCache = new Map();
@@ -33,7 +34,7 @@ async function loadSeries(id) {
 
 function loadHistoricalSeries(id) {
   if (!historicalCache.has(id)) {
-    const request = fetch(`${swehockey}/Teams/Info/PlayersByTeam/${id}`, {
+    const request = client.getPlayersByTeam(String(id), {
       credentials: 'omit', signal: AbortSignal.timeout(8000)
     }).then(async response => {
       if (!response.ok) throw new Error('Player statistics unavailable');

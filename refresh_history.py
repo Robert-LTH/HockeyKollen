@@ -3,16 +3,13 @@ import argparse
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
-import gzip
 from hashlib import sha256
 import json
 import re
-import time
-from urllib.error import HTTPError
-from urllib.request import Request, urlopen
 from uuid import uuid4
 
-from refresh import ORIGIN, OUTPUT, clean, write_json
+from refresh import OUTPUT, clean, write_json
+from swehockey_client import fetch
 
 GROUP_HEADING = re.compile(
     r'<td\b[^>]*\bcolspan="5"[^>]*>\s*<a href="/ScheduleAndResults/(?:Overview|Schedule|Live)/(\d+)">',
@@ -23,28 +20,8 @@ BIRTH_DATE = re.compile(r'\d{4}-\d{2}-\d{2}')
 HISTORY = OUTPUT.parent / 'player-history'
 
 
-def fetch(path):
-    request = Request(ORIGIN + path, headers={'Accept-Encoding': 'gzip'})
-    for attempt in range(3):
-        try:
-            with urlopen(request, timeout=15) as response:
-                body = response.read()
-                if response.headers.get('Content-Encoding') == 'gzip':
-                    body = gzip.decompress(body)
-                return body.decode('utf-8')
-        except HTTPError as error:
-            if error.code == 404:
-                return ''
-            if attempt == 2:
-                raise
-        except (OSError, UnicodeError):
-            if attempt == 2:
-                raise
-        time.sleep(attempt + 1)
-
-
 def groups_on(day):
-    markup = fetch(f'/GamesByDate/{day}/ByGroup/null')
+    markup = fetch(f'/GamesByDate/{day}/ByGroup/null', history=True)
     if not re.search(r'id="tbDate"[^>]*value="' + str(day) + '"', markup):
         raise ValueError(f'Archive response did not contain {day}')
     content = markup.partition('class="tblContent"')[2].partition('</table>')[0]
@@ -53,7 +30,7 @@ def groups_on(day):
 
 def read_roster(group):
     path = f'/Teams/Info/TeamRoster/{group}'
-    page = fetch(path)
+    page = fetch(path, history=True)
     title = re.search(r'<h1>(.*?)</h1>', page, re.S)
     if not title:
         return []
