@@ -37,7 +37,11 @@ test('paging puts focus on the first additional result', async ({ page }) => {
 });
 
 test('select a club, season, team and player without a national player index', async ({ page }) => {
-  await page.route('**/index-data.json', route => route.fulfill({ status: 404 }));
+  let indexGate;
+  await page.route('**/index-data.json', async route => {
+    await indexGate;
+    await route.fulfill({ status: 404 });
+  });
   await page.addInitScript(() => {
     const original = window.fetch.bind(window);
     const club = '/District/Test/Example/ScheduleAndResults/Overview/123';
@@ -46,12 +50,12 @@ test('select a club, season, team and player without a national player index', a
       '/District/Test': '<select><option value="' + club + '">Example HC</option></select>',
       [club]: '<h1>Example HC</h1><a href="/ScheduleAndResults/Overview/124">Grupp B</a>',
       '/Teams/Info/TeamRoster/124': '<h1>Grupp B</h1><a id="BBB"></a><table class="tblBorderNoPad">' +
-        '<tr><th class="tdTitle">Example HC B</th></tr></table>',
+        '<tr><th class="tdTitle">Example HC B</th></tr><tr><td>2</td><td><strong>Test, Robin</strong></td><td>2000-01-01</td><td>F</td></tr></table>',
       '/ScheduleAndResults/Schedule/124': '<table id="groupStandingResultContent"><tr><td>' +
         '<span class="dateLink">2026-12-21 12:00</span></td><td>Example HC B - Lag B</td>' +
         '<td></td><td>Ishallen</td></tr></table>',
       '/Teams/Info/TeamRoster/123': '<h1>Grupp A</h1><a id="AAA"></a><table class="tblBorderNoPad">' +
-        '<tr><th class="tdTitle">Example HC</th></tr><tr><td>1</td><td><strong>Test, Robin</strong></td><td></td><td>F</td></tr></table>',
+        '<tr><th class="tdTitle">Example HC</th></tr><tr><td>1</td><td><strong>Test, Robin</strong></td><td>2000-01-01</td><td>F</td></tr></table>',
       '/Teams/Info/PlayersByTeam/123': '<a id="AAA"></a><table class="tblBorderNoPad"><tr><td><table class="tblContent">' +
         '<tr><th>Name</th><th>GP</th><th>G</th></tr><tr><td>Test, Robin</td><td>2</td><td>3</td></tr></table></td></tr></table>',
       '/Game/LineUps/500': '<table id="groupStandingResultContent"><tr><th class="tdSubTitle"><h3>Example HC</h3></th></tr>' +
@@ -62,10 +66,14 @@ test('select a club, season, team and player without a national player index', a
         '<span class="dateLink">2026-12-20 12:00</span></td><td>Example HC - Lag A</td>' +
         '<td></td><td>Ishallen</td></tr></table>',
     };
+    pages['/Teams/Info/PlayersByTeam/124'] = pages['/Teams/Info/PlayersByTeam/123'].replace('AAA', 'BBB');
     window.fetch = (input, options) => {
       const url = new URL(String(input), location.href);
       return url.hostname === 'stats.swehockey.se'
-        ? Promise.resolve(new Response(pages[url.pathname] ?? '', { status: pages[url.pathname] ? 200 : 404 }))
+        ? Promise.resolve(new Response(
+          url.pathname === '/Teams/Info/PlayersByTeam/124' && sessionStorage.getItem('freshStats')
+            ? pages[url.pathname].replace('<td>3</td>', '<td>7</td>') : pages[url.pathname] ?? '',
+          { status: pages[url.pathname] ? 200 : 404 }))
         : original(input, options);
     };
   });
@@ -97,10 +105,20 @@ test('select a club, season, team and player without a national player index', a
   await expect(played.getByText('Other HC', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Spara spelare som favorit' }).click();
   await expect(page.getByRole('button', { name: 'Ta bort spelarfavorit' })).toHaveAttribute('aria-pressed', 'true');
-  await page.reload();
-  const favorite = page.locator('#favorite-results').getByText('Robin Test', { exact: true });
-  await favorite.click();
-  await expect(page.locator('#favorite-results').getByText('Rapporterad statistik från 1 serie eller grupp')).toBeVisible();
+  let releaseIndex;
+  indexGate = new Promise(resolve => { releaseIndex = resolve; });
+  try {
+    await page.reload();
+    const favorite = page.locator('#favorite-results').getByText('Robin Test', { exact: true });
+    await expect(favorite).toBeVisible();
+    await favorite.click();
+    await expect(page.locator('#favorite-results').getByText('Rapporterad statistik från 2 serier eller grupper')).toBeVisible();
+    await page.evaluate(() => sessionStorage.setItem('freshStats', '1'));
+    await page.getByRole('button', { name: 'Ladda om spelarens uppgifter' }).click();
+    await expect(page.locator('#favorite-results').getByRole('button', { name: 'Mål 10 – visa matchhändelser' })).toBeVisible();
+  } finally {
+    releaseIndex();
+  }
   await page.getByRole('button', { name: 'Favorit · Robin Test' }).click();
   await expect(page.locator('#favorites')).toBeHidden();
 
