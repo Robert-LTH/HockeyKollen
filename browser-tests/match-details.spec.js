@@ -135,7 +135,7 @@ test('Pages player statistics find live match events without generated per-serie
 });
 
 
-test('postponed match is labeled and has no Svensk Hockey TV link', async ({ page }) => {
+test('postponed match is labeled and has no TV, map or fullscreen link', async ({ page }) => {
   await page.goto('/?test');
   const phase = await page.evaluate(async () => {
     const { gameRow } = await import('/series.js');
@@ -150,5 +150,7 @@ test('postponed match is labeled and has no Svensk Hockey TV link', async ({ pag
   await cards.first().locator('summary').click();
   await expect(cards.first().locator('.match-score')).toHaveText('Uppskjuten');
   await expect(cards.first().locator('a[aria-label*="Svensk Hockey TV"]')).toHaveCount(0);
-  await expect(cards.last().getByRole('link', { name: /Svensk Hockey TV/, includeHidden: true })).toHaveCount(1);
+  await expect(cards.first().locator('.venue-link, button[aria-label="Helskärm"]')).toHaveCount(0);
+  await expect(cards.first().locator('a[aria-label*="Swehockey"]')).toHaveCount(1);
+  await expect(cards.last().locator('a[aria-label*="Svensk Hockey TV"], .venue-link, button[aria-label="Helskärm"]')).toHaveCount(3);
 });

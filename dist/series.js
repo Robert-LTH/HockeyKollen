@@ -172,12 +172,14 @@ try {
 } catch {
   // The selection can still be used while this page is open.
 }
+if (selectedMatch?.game && isPostponed(selectedMatch.game)) setSelectedMatch(null);
 if (selectedMatchButton) selectedMatchButton.hidden = !selectedMatch;
 selectedMatchButton?.addEventListener('click', () => {
   if (selectedMatch) openMatchView(selectedMatchButton);
 });
 
 function setSelectedMatch(match) {
+  if (match?.game && isPostponed(match.game)) match = null;
   selectedMatch = match;
   if (selectedMatchButton) selectedMatchButton.hidden = !match;
   try {
@@ -330,7 +332,7 @@ export function gameRow(game, note, seriesId, options = {}) {
   tvStatus.setAttribute('role', 'status');
   const tvLink = !calendarOnly && !isPostponed(game) ? broadcastIcon(card, game, tvStatus) : null;
   if (tvLink) actions.append(tvLink);
-  if (location) actions.append(mapLink(location));
+  if (location && !isPostponed(game)) actions.append(mapLink(location));
   const calendarSlot = document.createComment('Kalenderpost');
   actions.append(calendarSlot);
   function addCalendarLink(url) {
@@ -343,7 +345,7 @@ export function gameRow(game, note, seriesId, options = {}) {
   const status = element('small', '', 'match-refresh-status');
   status.setAttribute('role', 'status');
   if (!archive && seriesId) actions.append(refresh);
-  if (!fullscreen) {
+  if (!fullscreen && !isPostponed(game)) {
     const expand = fullscreenButton();
     expand.addEventListener('click', () => {
       setSelectedMatch({ title: teams, game, note, seriesId, options: { ...options, leagues: labels } });
@@ -430,7 +432,12 @@ export function gameRow(game, note, seriesId, options = {}) {
       if (!match[5]?.live) {
         // A schedule score can be partial. Only a fresh live row supplies a clock.
         renderScore(isPostponed(match) ? 'Uppskjuten' : match[2], '');
-        if (isPostponed(match)) { tvLink?.remove(); tvStatus.textContent = ''; }
+        if (isPostponed(match)) {
+          tvLink?.remove(); tvStatus.textContent = '';
+          actions.querySelector('.venue-link')?.remove();
+          actions.querySelector('button[aria-label="Helskärm"]')?.remove();
+          if (selectedMatch?.game === game) setSelectedMatch(null);
+        }
         game[2] = match[2];
         game[5] = match[5];
         return true;
