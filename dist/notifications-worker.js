@@ -14,6 +14,7 @@ const shellFiles = [
   "./data-cache.js",
   "./hockey-tv.js",
   "./league-colors.js",
+  "./loading.js",
   "./match-calendar.js",
   "./match-details.js",
   "./notifications.js",

@@ -1,3 +1,4 @@
+import { trackLoading } from './loading.js';
 import { clubDirectory, loadFavoriteTeams, mountClubPlayers, mountSavedPlayer, rosterFingerprint } from './club-players.js';
 import { discoverCalendarEntries } from './calendar-refresh.js';
 import { stockholmTime } from './calendar.js';
@@ -378,7 +379,7 @@ function toggleFavorite(row, section) {
 
 async function getArchive(year) {
   if (archivesBySeason.has(year)) return archivesBySeason.get(year);
-  const archive = await loadPlayerHistory(year, indexDigest);
+  const archive = await trackLoading(loadPlayerHistory(year, indexDigest));
   archivesBySeason.set(year, archive);
   return archive;
 }
@@ -443,7 +444,7 @@ export function connect(callbacks) {
   view = callbacks;
   renderFavorites();
   restoreSearch();
-  void loadIndex();
+  void trackLoading(loadIndex());
 }
 
 function restoreSearch() {

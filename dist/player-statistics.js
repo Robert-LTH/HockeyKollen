@@ -1,3 +1,4 @@
+import { trackLoading } from './loading.js';
 import { loadData } from './data-cache.js';
 import { gameRow, getGames, seriesLabel } from './series.js';
 import { playerEvents } from './match-details.js';
@@ -145,7 +146,7 @@ function metrics(values, fields, sources, panel, disclosure) {
         if (open) {
           disclosure.ontoggle = () => button.setAttribute('aria-expanded', String(disclosure.open));
           disclosure.firstElementChild.textContent = 'Matchhändelser – ' + label;
-          void showEvents(panel, sources, key, label, value);
+          void trackLoading(showEvents(panel, sources, key, label, value));
         }
       };
       pair.lastChild.replaceChildren(button);
@@ -232,7 +233,7 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     }
     return { id, league: entry.league, historical, name: player.name, team: entry.team, ambiguous: matching.length > 1, values };
   });
-  Promise.allSettled(requests).then(outcomes => {
+  trackLoading(Promise.allSettled(requests)).then(outcomes => {
     const missing = outcomes.some(outcome => outcome.status === 'rejected');
     status.textContent = missing ? 'Statistiken för vissa serier kunde inte läsas.' : 'Källa: Swehockey';
     const records = outcomes.flatMap(outcome => {
@@ -243,14 +244,15 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     total.className = 'statistics-card statistics-total';
     const header = element('header', '');
     header.className = 'statistics-total-header';
-    const toggle = element('button', 'Stäng', 'submit');
+    const toggle = element('button', '', 'statistics-total-toggle');
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', 'true');
+    toggle.setAttribute('aria-label', 'Stäng Totalt');
     const body = element('div', '');
     body.className = 'statistics-total-body';
     toggle.addEventListener('click', () => {
       body.hidden = !body.hidden;
-      toggle.textContent = body.hidden ? 'Visa' : 'Stäng';
+      toggle.setAttribute('aria-label', body.hidden ? 'Visa Totalt' : 'Stäng Totalt');
       toggle.setAttribute('aria-expanded', String(!body.hidden));
     });
     header.append(element('h4', 'Totalt'), toggle);

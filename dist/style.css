@@ -278,8 +278,6 @@ summary.result {
 }
 summary.result:hover { background: var(--raised); }
 summary.result::-webkit-details-marker { display: none; }
-summary.result::after { content: "+"; margin-left: auto; color: var(--brand); font-size: 1.2rem; font-weight: 750; }
-.player-details[open]>summary.result::after { content: "−"; }
 .initials {
   display: grid;
   place-items: center;
@@ -610,8 +608,6 @@ footer {
 .match-card{min-width:0}
 .match-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:.32rem .55rem;align-items:center;padding:.7rem 1.25rem;min-height:48px;list-style:none;cursor:pointer;position:relative;container-type:inline-size}
 .match-summary::-webkit-details-marker{display:none}
-.match-summary::after{content:"+";position:absolute;right:.7rem;top:.55rem;color:var(--brand);font-weight:750}
-.match-card[open]>.match-summary::after{content:"−"}
 .match-summary time{padding-right:1.1rem}
 .match-summary .game-score{align-self:center}
 .match-card-body{padding:0 .8rem .55rem}
@@ -662,13 +658,6 @@ span.calendar-day { color: var(--muted); }
   position: relative;
   min-height: 76px;
   padding-inline-end: calc(5.1rem + var(--favorite-season-width) + .45rem);
-}
-.has-favorite-season summary.result::after {
-  position: absolute;
-  inset-inline-end: 3.7rem;
-  inset-block-start: 50%;
-  margin: 0;
-  translate: 0 -50%;
 }
 .favorite-season {
   position: absolute;
@@ -870,4 +859,100 @@ html:has(#selected-match:not([hidden])) { scroll-padding-top: 5rem; }
   .match-refresh:has(.match-icon:nth-child(4)) .venue-link span { display:none; }
   .match-refresh:has(.match-icon:nth-child(4)) + .mobile-venue { display:block; margin-top:.3rem; overflow-wrap:anywhere; }
   .match-refresh:not(:has(.match-icon:nth-child(4))) .venue-link { max-width:60%; }
+}
+
+
+/* Section disclosures share one decorative chevron and a fixed right-hand slot.
+   The native summary remains the full keyboard- and pointer-accessible control. */
+details:not(.settings-menu) > summary,
+.series-button,
+.statistics-total-toggle {
+  position: relative;
+  list-style: none;
+  min-height: 44px;
+  padding-inline-end: 2rem;
+}
+details:not(.settings-menu) > summary::-webkit-details-marker { display: none; }
+details:not(.settings-menu) > summary::after,
+.series-button::after,
+.statistics-total-toggle::after {
+  content: "";
+  position: absolute;
+  inline-size: .65rem;
+  block-size: .65rem;
+  inset-inline-end: .85rem;
+  inset-block-start: 50%;
+  border-inline-end: 2px solid currentColor;
+  border-block-end: 2px solid currentColor;
+  color: var(--brand);
+  translate: 0 -50%;
+  rotate: 225deg;
+  pointer-events: none;
+}
+details:not(.settings-menu)[open] > summary::after,
+.series-button[aria-expanded="true"]::after,
+.statistics-total-toggle[aria-expanded="true"]::after { rotate: 45deg; }
+.statistics-total-toggle {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin-inline-start: auto;
+  background: var(--wash);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.statistics-total-toggle:hover { border-color: var(--brand); }
+.statistics-total-toggle::after { inset-inline-end: calc(50% - .325rem); }
+.standings-panel > summary { width: 100%; }
+.match-summary::after { inset-block-start: 1rem; }
+.match-summary time { padding-right: 0; }
+details > summary.result { padding-inline-end: 6rem; }
+.favorite-toggle { right: 2.45rem; }
+.player-data-refresh { right: 5.58rem; }
+.has-player-refresh > .player-details > summary.result { padding-inline-end: 9.1rem; }
+.has-favorite-season summary.result { padding-inline-end: calc(7rem + var(--favorite-season-width) + .45rem); }
+.favorite-season { inset-inline-end: 7rem; }
+.upcoming-panel > summary:has(.calendar-refresh) { padding-inline-end: 5.1rem; }
+.calendar-refresh { inset-inline-end: 2.25rem; }
+@media (max-width: 430px) {
+  .has-favorite-season { --favorite-season-width: 7rem; }
+  .has-favorite-season .result > .initials { display: none; }
+  .favorite-season { grid-template-columns: minmax(0, 1fr); gap: 0; inset-block-start: .35rem; }
+  .favorite-season select { min-height: 38px; }
+}
+
+/* Foreground loading status does not block navigation or live content. */
+#request-loading {
+  position: fixed;
+  inset-inline-start: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .5rem .85rem;
+  white-space: nowrap;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--border-accent);
+  border-radius: 2rem;
+  box-shadow: 0 4px 16px var(--shadow);
+  font-size: .9rem;
+}
+.request-spinner {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  border: 2px solid var(--line);
+  border-top-color: var(--brand);
+  border-radius: 50%;
+  animation: request-spin .8s linear infinite;
+}
+@keyframes request-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .request-spinner { animation: none; }
 }
