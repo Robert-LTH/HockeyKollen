@@ -46,3 +46,4 @@ Kör `npm run build` efter datagenerering och publicera innehållet i `build/`. 
 Sök efter en klubb, välj säsong och öppna klubbkortet. Välj lag och serie och sedan en spelare ur Swehockeys trupp. Statistik och spelschema gäller den valda truppen. Spelade matcher kontrolleras mot laguppställningar. Spelare med samma namn i samma trupp kan inte väljas när de saknar en entydig identifierare.
 
 Logotyper hämtas från det genererade förbundsregistret (`dist/club-logos.json`). Vid osäker eller tvetydig matchning visas initialer. Inga klubbnamn används som specialfall i programlogiken.
+Vid Sites-publicering kan versionsnumret visas i appen genom att bygga med `VITE_APP_VERSION=<nästa Sites-version> npm run build` (standard för denna källversion är 82).

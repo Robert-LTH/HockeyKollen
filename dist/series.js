@@ -288,7 +288,7 @@ export function gameRow(game, note, seriesId, options = {}) {
   if (labels.length || sourceLabel) {
     const tags = element('span', '', 'match-series-names');
     for (const label of labels) {
-      const tag = leagueLabel(label, 'match-series-name', labels.length === 1 ? seriesId : undefined);
+      const tag = element('span', label, 'match-series-name');
       tag.style.setProperty('--league-color', leagueColor(label));
       tags.append(tag);
     }
@@ -351,6 +351,14 @@ export function gameRow(game, note, seriesId, options = {}) {
     actions.append(expand);
   }
   if (actions.childElementCount) body.append(actions);
+  const seriesLinks = element('div', '', 'match-series-links');
+  for (const label of labels) {
+    const link = leagueLabel(label, 'match-series-name', labels.length === 1 ? seriesId : undefined);
+    if (link.tagName !== 'A') continue;
+    link.style.setProperty('--league-color', leagueColor(label));
+    seriesLinks.append(link);
+  }
+  if (seriesLinks.childElementCount) body.append(seriesLinks);
   if (location) body.append(element('small', location, 'mobile-venue'));
   if (!archive) body.append(status);
   body.append(tvStatus);

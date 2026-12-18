@@ -68,9 +68,15 @@ test('player card shows live games and finds opponents beyond the latest five co
   await expect(played.getByText('Äldre HC', { exact: true })).toBeVisible();
   await expect(played.locator('.match-summary')).toHaveCount(1);
   const seriesLink = 'https://stats.swehockey.se/ScheduleAndResults/Overview/21187';
-  await expect(played.locator('.match-summary').getByRole('link')).toHaveAttribute('href', seriesLink);
+  const matchHeader = played.locator('.match-summary');
+  await expect(matchHeader.getByRole('link')).toHaveCount(0);
+  await expect(matchHeader).toContainText('Träningsmatcher U16');
   await expect(played.locator('.calendar-series-legend').getByRole('link')).toHaveAttribute('href', seriesLink);
+  const matchSeriesLink = played.locator('.match-series-links a');
+  await expect(matchSeriesLink).toHaveAttribute('href', seriesLink);
+  await expect(matchSeriesLink).toBeHidden();
   await played.getByText('Äldre HC', { exact: true }).click();
+  await expect(matchSeriesLink).toBeVisible();
   await played.getByRole('button', { name: 'Helskärm', exact: true }).click();
   const fullscreen = page.getByRole('dialog', { name: team + ' - Äldre HC' });
   await expect(fullscreen.getByText('Äldre HC', { exact: true })).toBeVisible();

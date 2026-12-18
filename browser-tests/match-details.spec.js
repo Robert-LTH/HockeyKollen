@@ -70,3 +70,27 @@ test('player totals and group statistics distinguish goals, assists and penaltie
     await expect(card.locator('li')).toHaveCount(2);
   }
 });
+
+test('match series label opens the card; external series links are in the body', async ({ page }) => {
+  await page.goto('/?test');
+  await page.evaluate(async () => {
+    const { gameRow } = await import('/series.js');
+    const card = gameRow(['2026-12-19 18:00', 'AAA - BBB', '', '', '/Game/Events/123'], '', '99999', {
+      archive: true, calendarOnly: true, leagues: ['Testserie']
+    });
+    document.body.replaceChildren(card);
+  });
+  const card = page.locator('.match-card');
+  const summary = card.locator('summary').first();
+  const series = summary.getByText('Testserie', { exact: true });
+  const link = card.locator('.match-series-links a', {hasText:'Testserie'});
+  await expect(summary.locator('a')).toHaveCount(0);
+  await expect(link).toBeHidden();
+  await series.click();
+  await expect(card).toHaveAttribute('open', '');
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', 'https://stats.swehockey.se/ScheduleAndResults/Overview/99999');
+  await expect(link).toHaveAttribute('target', '_blank');
+  await summary.press('Enter');
+  await expect(card).not.toHaveAttribute('open', '');
+});
