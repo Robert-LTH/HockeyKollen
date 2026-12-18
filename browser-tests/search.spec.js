@@ -101,7 +101,13 @@ test('select a club, season, team and player without a national player index', a
   await teams.selectOption({ label: 'Example HC · Grupp A' });
   await page.getByLabel('Spelare i truppen').selectOption({ label: 'Robin Test' });
   await expect(page.getByRole('heading', { name: 'Spelarstatistik', exact: true })).toBeVisible();
-  await expect(page.getByText('Rapporterad statistik från 1 serie eller grupp')).toBeVisible();
+  await expect(page.getByText('Rapporterad statistik från 2 serier eller grupper')).toBeVisible();
+  await expect(calendar.getByText('Lag A', { exact: true })).toBeVisible();
+  await expect(calendar.getByText('Lag B', { exact: true })).toBeVisible();
+  await page.getByLabel('Spelare i truppen').selectOption({ label: 'Välj spelare' });
+  await expect(calendar.getByText('Lag B', { exact: true })).toHaveCount(0);
+  await page.getByLabel('Spelare i truppen').selectOption({ label: 'Robin Test' });
+  await expect(calendar.getByText('Lag B', { exact: true })).toBeVisible();
   await expect(page.locator('#results .player-statistics + .club-match-calendar + .recent-panel')).toBeVisible();
   const played = page.locator('.recent-panel');
   await played.locator('summary').first().click();

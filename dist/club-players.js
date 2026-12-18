@@ -94,19 +94,25 @@ export function mountClubPlayers(club, year, current, favorite, { open = false, 
     panel.append(calendarSlot, result);
     team.add(new Option('Alla lag', ''));
     values.forEach(({ entry }, i) => team.add(new Option(entry.team + ' · ' + entry.league, i)));
-    function updateTeam() {
-      panel.insertBefore(calendarSlot, result);
-      result.replaceChildren();
-      const selected = team.value === '' ? undefined : values[team.value];
-      const entries = selected ? [selected.entry] : values.map(({ entry }) => entry);
+    const selectedTeam = () => team.value === '' ? undefined : values[team.value];
+    function updateCalendar(entries, { playerName } = {}) {
       const wasOpen = calendarSlot.firstElementChild?.open ?? open;
       const calendar = clubCalendar(entries, year, current, {
-        clubPaths: selected ? undefined : [club],
-        discoverOnRefresh: !selected,
+        player: !!playerName,
+        playerName,
+        clubPaths: team.value === '' ? [club] : undefined,
+        discoverOnRefresh: team.value === '',
         refreshAll
       });
       calendarSlot.replaceChildren(calendar);
       calendar.open = wasOpen;
+    }
+
+    function updateTeam() {
+      panel.insertBefore(calendarSlot, result);
+      result.replaceChildren();
+      const selected = selectedTeam();
+      updateCalendar(selected ? [selected.entry] : values.map(({ entry }) => entry));
       player.replaceChildren(new Option('Välj spelare', ''));
       const players = selected?.players ?? [];
       player.disabled = !players.length;
@@ -122,9 +128,18 @@ export function mountClubPlayers(club, year, current, favorite, { open = false, 
     player.addEventListener('change', () => {
       panel.insertBefore(calendarSlot, result);
       result.replaceChildren();
-      if (!player.value || team.value === '') return;
-      const { entry, players } = values[team.value];
-      result.append(favorite({ name: player.value, entry, year, club }, players.find(person => person.name === player.value)?.birth), playerPanel(player.value, [{ entry, players }], year, current, { calendar: calendarSlot }));
+      const selected = selectedTeam();
+      if (!selected) return;
+      const name = player.value;
+      if (!name) {
+        updateCalendar([selected.entry]);
+        return;
+      }
+      const birth = selected.players.find(person => person.name === name)?.birth;
+      const teams = matchingPlayerTeams(selected, values, name, birth);
+      updateCalendar(teams.map(({ entry }) => entry), { playerName: name });
+      result.append(favorite({ name, entry: selected.entry, year, club }, birth),
+        playerPanel(name, teams, year, current, { calendar: calendarSlot }));
     });
     updateTeam();
   }).catch(() => { status.textContent = 'Lagen kunde inte hämtas från Swehockey. Ladda om sidan och försök igen.'; });
@@ -170,6 +185,17 @@ function favoriteClub({ club, entry }, lookupClub) {
 }
 
 const validBirth = birth => /^\d{4}-\d{2}-\d{2}$/.test(birth);
+function matchingPlayerTeams(original, candidates, name, birth) {
+  const teams = new Map([[original.entry.path, original]]);
+  if (validBirth(birth)) {
+    for (const team of candidates) {
+      const matches = team.players.filter(player => player.name === name);
+      if (matches.length === 1 && matches[0].birth === birth) teams.set(team.entry.path, team);
+    }
+  }
+  return [...teams.values()];
+}
+
 export async function rosterFingerprint(birth, salt) {
   if (!validBirth(birth) || !globalThis.crypto?.subtle) return undefined;
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + birth));
@@ -194,14 +220,10 @@ export function loadFavoriteTeams(saved, current, lookupClub, fresh = false) {
     }
     const club = saved.proof ? await favoriteClub(saved, lookupClub) : undefined;
     const groups = club ? await clubTeams(club, year, current, fresh).catch(() => null) : null;
-    const teams = new Map([[entry.path, original]]);
-    if (groups) {
-      for (const team of groups?.values ?? []) {
-        const matches = team.players.filter(player => player.name === name);
-        if (matches.length === 1 && matches[0].birth === birth) teams.set(team.entry.path, team);
-      }
-    }
-    return { teams: [...teams.values()], incomplete: !groups || groups.failed };
+    return {
+      teams: matchingPlayerTeams(original, groups?.values ?? [], name, birth),
+      incomplete: !groups || groups.failed
+    };
   }
 
   const request = load().catch(() => null);
