@@ -1,3 +1,4 @@
+import { trackLoading } from './loading.js';
 import { playerSearchLink } from './player-search.js';
 
 const source = 'https://stats.swehockey.se';
@@ -487,11 +488,11 @@ function reports(page, id) {
       status.setAttribute('role', 'status');
       details.append(status);
       try {
-        const response = await fetch(source + path, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        const response = await trackLoading(fetch(source + path, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000) }));
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
           throw new Error('Report unavailable');
         }
-        const url = URL.createObjectURL(await response.blob());
+        const url = URL.createObjectURL(await trackLoading(response.blob()));
         const download = node('a', 'Hämta PDF');
         download.href = url;
         download.download = name + '.pdf';
@@ -532,7 +533,7 @@ export function matchDetails(path) {
     status.setAttribute('role', 'status');
     content.replaceChildren(status);
     try {
-      const page = await getPage(view, id);
+      const page = await trackLoading(getPage(view, id));
       if (request !== selection) return;
       const items = view === 'LineUps' ? lineups(page) : view === 'Events' ? events(page) : reports(page, id);
       if (items.length) content.replaceChildren(...items);
