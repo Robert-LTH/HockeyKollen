@@ -70,14 +70,14 @@ def trusted_runs(payload, repo, current):
             and (run.get('repository') or {}).get('full_name', '').lower() == repo.lower()):
             yield run['id']
 
-def restore(repo, current, dest=DEST, api=gh_json, download=None, now=None):
-    # The API is scoped to the exact workflow and repository, not arbitrary
-    # artifacts from pull requests, forks, or unrelated workflows.
+def restore_artifact(repo, current, dest, artifact, filename, read, max_bytes,
+                     api=gh_json, download=None, now=None):
+    # Only successful runs of this repository's Pages workflow are trusted.
     endpoint = f'repos/{repo}/actions/workflows/{WORKFLOW}/runs?branch=main&status=success&per_page=20'
     for run_id in trusted_runs(api([endpoint]), repo, current):
-        artifacts = api([f'repos/{repo}/actions/runs/{run_id}/artifacts?name={ARTIFACT}']).get('artifacts', [])
-        candidates = [a for a in artifacts if a.get('name') == ARTIFACT and not a.get('expired')
-                      and 0 < (a.get('size_in_bytes') or 0) <= MAX_BYTES]
+        artifacts = api([f'repos/{repo}/actions/runs/{run_id}/artifacts?name={artifact}']).get('artifacts', [])
+        candidates = [a for a in artifacts if a.get('name') == artifact and not a.get('expired')
+                      and 0 < (a.get('size_in_bytes') or 0) <= max_bytes]
         if len(candidates) != 1:
             continue
         try:
@@ -86,12 +86,12 @@ def restore(repo, current, dest=DEST, api=gh_json, download=None, now=None):
                     download(run_id, Path(directory))
                 else:
                     subprocess.run(['gh', 'run', 'download', str(run_id), '--repo', repo,
-                                    '--name', ARTIFACT, '--dir', directory], check=True,
-                                   capture_output=True, timeout=60)
-                path = Path(directory) / 'calendar-discovery.json'
+                                    '--name', artifact, '--dir', directory], check=True,
+                                   capture_output=True, timeout=180)
+                path = Path(directory) / filename
                 if path.is_symlink() or sorted(p.name for p in Path(directory).iterdir()) != [path.name]:
                     continue
-                raw = read_fresh(path, now)
+                raw = read(path, now)
                 if raw is None:
                     # An older successful artifact might still be valid if this one
                     # is corrupted; no timestamp is changed when it is reused.
@@ -104,6 +104,10 @@ def restore(repo, current, dest=DEST, api=gh_json, download=None, now=None):
         except (OSError, subprocess.SubprocessError):
             continue
     return None
+
+def restore(repo, current, dest=DEST, api=gh_json, download=None, now=None):
+    return restore_artifact(repo, current, dest, ARTIFACT, 'calendar-discovery.json',
+                            read_fresh, MAX_BYTES, api, download, now)
 
 def main():
     output = os.environ.get('GITHUB_OUTPUT')
