@@ -10,6 +10,7 @@ const shellFiles = [
   "./calendar/settings.js",
   "./calendar/vendor/ical.js",
   "./club-logos.js",
+  "./club-players.js",
   "./data-cache.js",
   "./hockey-tv.js",
   "./league-colors.js",
