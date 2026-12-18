@@ -22,6 +22,7 @@ const shellFiles = [
   "./player-statistics.js",
   "./search.js",
   "./series.js",
+  "./swehockey.generated.js",
   "./swehockey-matches.js",
   "./app.js",
   "./",

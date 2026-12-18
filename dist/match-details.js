@@ -1,6 +1,6 @@
+import { fetchPage } from './swehockey.generated.js';
 import { playerSearchLink } from './player-search.js';
 
-const source = 'https://stats.swehockey.se';
 const views = [['LineUps', 'Laguppställning'], ['Events', 'Händelser'], ['Reports', 'Rapporter']];
 const reportNames = new Map([
   ['Official Line Up', 'Officiell laguppställning'],
@@ -30,7 +30,7 @@ function clean(element) {
 async function getPage(view, id) {
   const path = `/Game/${view}/${id}`;
   if (!pages.has(path)) {
-    const request = fetch(source + path, {
+    const request = fetchPage(path, {
       cache: 'no-cache', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(8000)
     }).then(async response => {
       if (!response.ok) throw new Error('Match details unavailable');
@@ -487,7 +487,7 @@ function reports(page, id) {
       status.setAttribute('role', 'status');
       details.append(status);
       try {
-        const response = await fetch(source + path, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+        const response = await fetchPage(path, { credentials: 'omit', referrerPolicy: 'no-referrer' });
         if (!response.ok || !response.headers.get('content-type')?.startsWith('application/pdf')) {
           throw new Error('Report unavailable');
         }

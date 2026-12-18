@@ -1,4 +1,4 @@
-import { swehockey } from './swehockey-matches.js';
+import { fetchPage } from './swehockey.generated.js';
 
 const label = node => node?.textContent.replace(/\s+/g, ' ').trim() ?? '';
 const nameKey = name => name.normalize('NFC').toLocaleLowerCase('sv');
@@ -6,7 +6,7 @@ const rosterId = path => path.match(/\/(\d+)#/)?.[1];
 const clubTeamKey = team => nameKey(team).replace(/ [a-z0-9]$/, '');
 
 async function loadPage(path) {
-  const response = await fetch(swehockey + path, {
+  const response = await fetchPage(path, {
     cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(8000)
   });
   if (!response.ok) throw new Error('Swehockey unavailable');

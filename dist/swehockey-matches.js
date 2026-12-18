@@ -1,3 +1,4 @@
+import { client } from './swehockey.generated.js';
 export const swehockey = 'https://stats.swehockey.se';
 
 const text = node => node?.textContent.replace(/\s+/g, ' ').trim() ?? '';
@@ -133,7 +134,8 @@ export function applyLiveScores(games, page, today) {
 }
 
 async function readPage(view, id) {
-  const response = await fetch(`${swehockey}/ScheduleAndResults/${view}/${id}`, {
+  const read = { Overview: client.getSeriesOverview, Schedule: client.getSchedule, Live: client.getLive }[view];
+  const response = await read(String(id), {
     cache: 'no-cache', credentials: 'omit', signal: AbortSignal.timeout(5500)
   });
   if (!response.ok) throw new Error('Swehockey unavailable');

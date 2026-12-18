@@ -1,3 +1,4 @@
+import { client } from './swehockey.generated.js';
 import { loadData } from './data-cache.js';
 
 const byDistrict = new Map();
@@ -57,7 +58,7 @@ function cacheLogo(cache, url) {
   if (!pendingImages.has(url)) {
     pendingImages.set(url, (async () => {
       if (await cache.match(url)) return;
-      const response = await fetch(url, {
+      const response = await client.getClubLogo(new URL(url).pathname.slice('/blob/'.length), {
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
         signal: AbortSignal.timeout(10000)

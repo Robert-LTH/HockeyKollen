@@ -26,14 +26,14 @@ async function readCache(cache, key, parse) {
   }
 }
 
-export async function loadData(path, { parse = JSON.parse, request = {}, equivalent } = {}) {
+export async function loadData(path, { parse = JSON.parse, request = {}, transport = fetch, equivalent } = {}) {
   const key = new URL(path, document.baseURI).href;
   const cache = await globalThis.caches?.open(cacheName).catch(() => null);
   const saved = await readCache(cache, key, parse);
   if (saved) report({ path, checkedAt: saved.checkedAt });
 
   async function refresh() {
-    const response = await fetch(key, { cache: 'no-cache', signal: AbortSignal.timeout(12000), ...request });
+    const response = await transport(key, { cache: 'no-cache', signal: AbortSignal.timeout(12000), ...request });
     if (!response.ok) throw new Error(`Data unavailable (${response.status})`);
     const text = await response.text();
     const sameText = saved?.text === text;

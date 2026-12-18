@@ -43,4 +43,11 @@ Kör `npm run build` efter datagenerering och publicera innehållet i `build/`. 
 
 `python3 refresh_history.py --help` visar hur säsongsdata kan genereras lokalt. Publika kalendersnapshots kan genereras separat med `node scripts/sync-calendars.mjs` enligt avsnittet ovan.
 
+Sökningen filtrerar registret lokalt. Vid en entydig spelar- eller klubbträff i aktuell säsong kontrollerar en skickad sökning även trupper direkt hos Swehockey. Bara sidornas sökvägar används, söktexten skickas inte. Vid nätfel finns de lokala träffarna kvar. På statisk hosting måste indexet ingå i publiceringen av `build/`.
+
+## Swehockey-klient
+
+Använd Node 24 även för Python-importerna. En Node-process per importtråd återanvänds för anropen. Både webbläsaren och importerna använder samma klient och behåller den befintliga tolkningen av HTML, PDF och bilder.
+
+Ändra kontrakten i `openapi/swehockey.yaml` och `openapi/logos.yaml`. Kör `npm run generate:client` och checka in både `src/swehockey.generated.ts` och den körbara `dist/swehockey.generated.js`. Kör `npm run check:client` för att upptäcka avvikelser. Generatorn är avsedd för dessa GET-anrop med obligatoriska sökvägsparametrar. Metoderna returnerar `Promise<Response>` så att anroparen kan välja teckenkodning och kontrollera HTTP-status. Exempelvis hämtar `client.getSchedule('21603')` ett spelschema.
 Sök efter en klubb, välj säsong och öppna klubbkortet. Välj lag och serie och sedan en spelare ur Swehockeys trupp. Statistik och spelschema gäller den valda truppen. Spelade matcher kontrolleras mot laguppställningar. Spelare med samma namn i samma trupp kan inte väljas när de saknar en entydig identifierare.

@@ -5,21 +5,9 @@ import html
 import json
 from pathlib import Path
 import re
-import time
-from urllib.request import urlopen
+from swehockey_client import fetch
 
-ORIGIN = 'https://stats.swehockey.se'
 OUTPUT = Path(__file__).resolve().parent / 'dist' / 'index-data.json'
-
-def fetch(path):
-    for attempt in range(3):
-        try:
-            with urlopen(ORIGIN + path, timeout=20) as response:
-                return response.read().decode('utf-8')
-        except OSError:
-            if attempt == 2:
-                raise
-            time.sleep(attempt + 1)
 
 def clean(markup):
     return ' '.join(html.unescape(re.sub(r'<[^>]+>', '', markup)).split())
