@@ -150,12 +150,12 @@ test('postponed match is labeled and has no TV, map or fullscreen link', async (
   });
   expect(phase).toBe('postponed');
   const cards = page.locator('.match-card');
-  await cards.first().locator('summary').click();
+  await cards.first().locator(':scope > summary').click();
   await expect(cards.first().locator('.match-score')).toHaveText('Uppskjuten');
   await expect(cards.first().locator('.match-teams')).not.toContainText('Postponed');
   await expect(page.locator('[data-day="2026-12-19"] [data-phase="postponed"]')).toHaveCSS('background-color', 'rgb(244, 163, 64)');
-  await expect(cards.first().locator('summary time')).toHaveCSS('text-decoration-line', 'line-through');
-  await expect(cards.last().locator('summary time')).toHaveCSS('text-decoration-line', 'none');
+  await expect(cards.first().locator(':scope > summary time')).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(cards.last().locator(':scope > summary time')).toHaveCSS('text-decoration-line', 'none');
   await expect(cards.first().locator('a[aria-label*="Svensk Hockey TV"]')).toHaveCount(0);
   await expect(cards.first().locator('.venue-link, button[aria-label="Helskärm"]')).toHaveCount(0);
   await expect(cards.first().locator('a[aria-label*="Swehockey"]')).toHaveCount(1);
