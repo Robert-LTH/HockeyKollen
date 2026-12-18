@@ -110,19 +110,20 @@ export async function chooseDiscoveredCalendar(team, candidate) {
 export function prepareTeamCalendar(team) {
   if (!discovery.has(team.id)) {
     const task = (async () => {
-      if ((await teamCalendars(team)).length) return [];
+      if ((await teamCalendars(team)).length) return { candidates: [] };
       const entry = team.entries[0];
-      if (!entry) return [];
-      const candidates = await discoverTeam(entry);
+      if (!entry) return { candidates: [] };
+      const result = await discoverTeam(entry);
+      const { candidates } = result;
       const automatic = unambiguousCandidate(entry, candidates);
       if (automatic) {
         try {
           await chooseDiscoveredCalendar(team, automatic);
-          return [];
+          return { candidates: [] };
         } catch { /* Let the user choose or import instead. */ }
       }
-      return candidates;
-    })().catch(() => []);
+      return result;
+    })().catch(() => ({ candidates: [] }));
     discovery.set(team.id, task);
   }
   return discovery.get(team.id);

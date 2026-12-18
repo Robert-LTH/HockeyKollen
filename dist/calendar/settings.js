@@ -85,7 +85,9 @@ export function calendarSettings(entries, onChange, discover = false) {
       for (const record of records) {
         const item = node('li');
         const timestamp = record.syncedAt ? (record.fallback ? ' · Publicerad ' : ' · Senast synkad ') + localStart(record.syncedAt) : ' · Inte synkad';
-        const message = record.failed ? ' · Hämtningen misslyckades. Prova att importera en ICS-fil.'
+        const message = record.failed ? (record.provider === 'svenskalag'
+          ? ' · Svenskalag.se kan blockera direkt hämtning från webbläsaren. Öppna kalendern och importera en ICS-fil.'
+          : ' · Hämtningen misslyckades. Prova att importera en ICS-fil.')
           : record.fallback ? ' · Visar senast publicerade kalender' : '';
         item.append(node('span', (record.name ?? providerName(record.provider)) +
           (record.disabled ? ' · Avstängd' : timestamp + message)));
@@ -103,8 +105,20 @@ export function calendarSettings(entries, onChange, discover = false) {
         list.append(item);
       }
       if (discover && !records.length) {
-        const candidates = choices.get(team.id) ?? [];
+        const { candidates = [], hint } = choices.get(team.id) ?? {};
         section.append(node('p', candidates.length ? 'Välj kalender för lagets aktiviteter:' : 'Ingen säker kalender hittades. Lägg till lagets kalenderadress eller importera en ICS-fil.'));
+        if (hint?.website) {
+          const link = node('a', hint.provider === 'svenskalag' ? 'Öppna lagets eller klubbens sida på Svenskalag.se' : 'Öppna klubbens kontaktwebbplats');
+          link.href = hint.website;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          section.append(link);
+        }
+        if (hint?.provider === 'svenskalag') {
+          section.append(node('p', 'Svenskalag.se tillåter inte alltid hämtning från andra webbplatser. Öppna lagets kalender, välj Prenumerera, ladda ned ICS-filen och importera den här.'));
+        } else if (!candidates.length) {
+          section.append(node('p', 'Om laget använder Svenskalag.se kan direkt hämtning vara blockerad. Öppna lagets kalender och importera ICS-filen.'));
+        }
         if (candidates.length) {
           const select = node('select');
           select.setAttribute('aria-label', 'Välj lagkalender');

@@ -66,3 +66,33 @@ for (const ambiguous of [false, true]) {
     expect(await page.evaluate(() => window.requests.filter(x => x === 'menu'))).toEqual([]);
   });
 }
+
+test('Svenskalag link is offered for manual import when the provider blocks browser reads', async ({ page }) => {
+  await page.route('**/data/team-calendars.json', route => route.fulfill({ json: { schemaVersion: 1, teams: [] } }));
+  await page.addInitScript(() => {
+    localStorage.setItem('hockeykollen.favorites.v1', JSON.stringify([{ name: 'Test, Robin', type: 'players', paths: ['/Teams/Info/TeamRoster/90003#TST'] }]));
+    const original = window.fetch.bind(window);
+    window.providerRequests = 0;
+    window.fetch = (input, options) => {
+      const url = new URL(String(input), location.href);
+      if (url.hostname === 'stats.swehockey.se') {
+        if (url.pathname === '/Teams/Info/Contacts/90003') return Promise.resolve(new Response('<div class="row"><h3>Testköpings HF</h3><a href="https://www.svenskalag.se/testkoping">Klubbens webbplats</a></div>'));
+        return Promise.reject(new TypeError('Fixture offline'));
+      }
+      if (url.hostname.endsWith('svenskalag.se')) {
+        window.providerRequests++;
+        return Promise.reject(new TypeError('CORS blocked'));
+      }
+      return original(input, options);
+    };
+  });
+  await page.goto('/');
+  const favorite = page.locator('#favorite-results .player-details').first();
+  await favorite.locator(':scope > summary').click();
+  const calendar = favorite.locator('.upcoming-panel');
+  await calendar.locator(':scope > summary').click();
+  await expect(calendar.getByRole('link', {name:'Öppna lagets eller klubbens sida på Svenskalag.se'})).toHaveAttribute('href','https://www.svenskalag.se/testkoping');
+  await expect(calendar.getByText('Svenskalag.se tillåter inte alltid hämtning', {exact:false})).toBeVisible();
+  await expect(calendar.getByText('Importera ICS-fil')).toBeVisible();
+  expect(await page.evaluate(() => window.providerRequests)).toBe(0);
+});

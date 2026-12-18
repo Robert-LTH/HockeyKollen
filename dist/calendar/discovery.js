@@ -32,6 +32,25 @@ export function contactDomains(html, teamName) {
   return [...result];
 }
 
+// A provider link explicitly published on the club's own page is a useful
+// navigation hint even if cross-origin requests to that provider are blocked.
+export function svenskalagHint(html, teamName, contactOnly = false) {
+  const document = new DOMParser().parseFromString(html, 'text/html');
+  const contact = [...document.querySelectorAll('h3')].filter(node => key(node.textContent) === key(teamName));
+  const roots = contactOnly ? contact.map(node => node.closest('.row')).filter(Boolean) : [document];
+  const links = new Set();
+  for (const root of roots) for (const node of root.querySelectorAll('a[href], link[rel="canonical"][href]')) {
+    try {
+      const url = new URL(node.getAttribute('href'));
+      if (url.protocol !== 'https:' || !['svenskalag.se', 'www.svenskalag.se'].includes(url.hostname)
+        || url.username || url.password || url.port || url.search || url.hash
+        || !/^\/[a-z0-9_-]+(?:\/kalender)?\/?$/i.test(url.pathname)) continue;
+      if (contactOnly || node.rel === 'canonical' || key(node.textContent).includes(first(teamName))) links.add(url.href);
+    } catch { /* Relative or non-web link. */ }
+  }
+  return links.size === 1 ? { provider: 'svenskalag', website: [...links][0] } : undefined;
+}
+
 export function providerSite(html, teamName) {
   // Laget.se's public custom-domain frontend exposes the club site metadata.
   // Read its JSON, not its scripts; never execute provider page content.
@@ -82,21 +101,30 @@ export async function validateAddress(candidate) {
 
 export function discoverTeam(entry) {
   const id = entry.path?.match(/^\/Teams\/Info\/TeamRoster\/(\d+)#[^#]+$/)?.[1];
-  if (!id) return Promise.resolve([]);
+  if (!id) return Promise.resolve({ candidates: [] });
   const cacheKey = JSON.stringify([entry.team, id]);
   if (!requests.has(cacheKey)) {
     const task = (async () => {
       const html = await read('https://stats.swehockey.se/Teams/Info/Contacts/' + id);
+      const direct = svenskalagHint(html, entry.team, true);
+      if (direct) return { candidates: [], hint: direct };
       const domains = contactDomains(html, entry.team);
-      if (domains.length !== 1) return [];
-      const home = await read('https://' + domains[0] + '/');
+      if (domains.length !== 1) return { candidates: [] };
+      const website = 'https://' + domains[0] + '/';
+      const fallback = { candidates: [], hint: { website } };
+      let home;
+      try { home = await read(website); } catch { return fallback; }
+      const hint = svenskalagHint(home, entry.team);
+      if (hint) return { candidates: [], hint };
       const siteId = providerSite(home, entry.team);
-      if (!siteId) return [];
-      const menu = JSON.parse(await read('https://www.laget.se/api2/frontpage/' + siteId + '/menu'));
-      return menuCandidates(menu);
-    })().catch(() => []);
+      if (!siteId) return fallback;
+      try {
+        const menu = JSON.parse(await read('https://www.laget.se/api2/frontpage/' + siteId + '/menu'));
+        return { candidates: menuCandidates(menu), hint: { website, provider: 'laget-se' } };
+      } catch { return fallback; }
+    })().catch(() => ({ candidates: [] }));
     requests.set(cacheKey, task);
-    task.then(value => { if (!value.length) requests.delete(cacheKey); });
+    task.then(value => { if (!value.candidates.length && !value.hint) requests.delete(cacheKey); });
   }
   return requests.get(cacheKey);
 }

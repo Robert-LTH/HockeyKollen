@@ -100,7 +100,7 @@ export function mountClubPlayers(club, year, current, favorite, { open = false, 
       const wasOpen = calendarSlot.firstElementChild?.open ?? open;
       const calendar = clubCalendar(entries, year, current, {
         player: !!playerName,
-        playerName, player: !!playerName,
+        playerName,
         clubPaths: team.value === '' ? [club] : undefined,
         discoverOnRefresh: team.value === '',
         refreshAll
