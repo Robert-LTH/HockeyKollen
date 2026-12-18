@@ -124,7 +124,7 @@ async function showEvents(panel, sources, key, label, expected) {
     (failed || !games.size ? '. Vissa matchuppgifter saknas.' : '');
 }
 
-function metrics(values, fields, sources, panel) {
+function metrics(values, fields, sources, panel, disclosure) {
   const list = element('dl', '');
   for (const [key, label] of fields) {
     if (values[key] === undefined) continue;
@@ -137,12 +137,16 @@ function metrics(values, fields, sources, panel) {
       button.setAttribute('aria-label', label + ' ' + value + ' – visa matchhändelser');
       button.setAttribute('aria-expanded', 'false');
       button.onclick = () => {
-        const open = button.getAttribute('aria-expanded') === 'false';
+        const open = !disclosure.open || button.getAttribute('aria-expanded') === 'false';
         for (const other of list.querySelectorAll('button')) other.setAttribute('aria-expanded', 'false');
         button.setAttribute('aria-expanded', String(open));
-        panel.hidden = !open;
-        if (open) showEvents(panel, sources, key, label, value);
-        else panel.replaceChildren();
+        disclosure.hidden = false;
+        disclosure.open = open;
+        if (open) {
+          disclosure.ontoggle = () => button.setAttribute('aria-expanded', String(disclosure.open));
+          disclosure.firstElementChild.textContent = 'Matchhändelser – ' + label;
+          void showEvents(panel, sources, key, label, value);
+        }
       };
       pair.lastChild.replaceChildren(button);
     }
@@ -187,11 +191,13 @@ function totalStatistics(records) {
 
 function appendMetrics(card, values, sources, goalieHeading = 'h5') {
   const panel = element('section', '');
-  panel.hidden = true;
   panel.className = 'stat-events';
-  const skater = metrics(values, skaterFields, sources, panel);
+  const disclosure = element('details', '', 'stat-event-disclosure');
+  disclosure.hidden = true;
+  disclosure.append(element('summary', 'Matchhändelser'), panel);
+  const skater = metrics(values, skaterFields, sources, panel, disclosure);
   const goalie = metrics(values, goalieFields);
-  if (skater.childElementCount) card.append(skater, panel);
+  if (skater.childElementCount) card.append(skater, disclosure);
   if (goalie.childElementCount) card.append(element(goalieHeading, 'Målvaktsstatistik'), goalie);
 }
 
