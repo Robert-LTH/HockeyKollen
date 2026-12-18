@@ -72,7 +72,9 @@ test('select a club, season, team and player without a national player index', a
       return url.hostname === 'stats.swehockey.se'
         ? Promise.resolve(new Response(
           url.pathname === '/Teams/Info/PlayersByTeam/124' && sessionStorage.getItem('freshStats')
-            ? pages[url.pathname].replace('<td>3</td>', '<td>7</td>') : pages[url.pathname] ?? '',
+            ? pages[url.pathname].replace('<td>3</td>', '<td>7</td>')
+            : url.pathname === '/Teams/Info/TeamRoster/123' && sessionStorage.getItem('changedRoster')
+              ? pages[url.pathname].replace('2000-01-01', '2001-01-01') : pages[url.pathname] ?? '',
           { status: pages[url.pathname] ? 200 : 404 }))
         : original(input, options);
     };
@@ -116,6 +118,11 @@ test('select a club, season, team and player without a national player index', a
     await page.evaluate(() => sessionStorage.setItem('freshStats', '1'));
     await page.getByRole('button', { name: 'Ladda om spelarens uppgifter' }).click();
     await expect(page.locator('#favorite-results').getByRole('button', { name: 'Mål 10 – visa matchhändelser' })).toBeVisible();
+    await page.evaluate(() => sessionStorage.setItem('changedRoster', '1'));
+    await page.getByRole('button', { name: 'Ladda om spelarens uppgifter' }).click();
+    await expect(page.getByText('Spelaren kunde inte identifieras i den sparade truppen.')).toBeVisible();
+    await expect(favorite).toBeVisible();
+    await expect(page.locator('#favorite-results').getByRole('heading', { name: 'Spelarstatistik' })).toHaveCount(0);
   } finally {
     releaseIndex();
   }

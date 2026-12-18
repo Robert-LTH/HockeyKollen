@@ -122,7 +122,7 @@ export function mountClubPlayers(club, year, current, favorite, { open = false, 
       result.replaceChildren();
       if (!player.value || team.value === '') return;
       const { entry, players } = values[team.value];
-      result.append(favorite({ name: player.value, entry, year, club }), playerPanel(player.value, [{ entry, players }], year, current, { showCalendar: false }));
+      result.append(favorite({ name: player.value, entry, year, club }, players.find(person => person.name === player.value)?.birth), playerPanel(player.value, [{ entry, players }], year, current, { showCalendar: false }));
     });
     updateTeam();
   }).catch(() => { status.textContent = 'Lagen kunde inte hämtas från Swehockey. Ladda om sidan och försök igen.'; });
@@ -172,30 +172,39 @@ function favoriteClub({ club, entry }, lookupClub) {
   return club ?? lookupClub(entry.team);
 }
 
+const validBirth = birth => /^\d{4}-\d{2}-\d{2}$/.test(birth);
+export async function rosterFingerprint(birth, salt) {
+  if (!validBirth(birth) || !globalThis.crypto?.subtle) return undefined;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + birth));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
 const favoriteRequests = new Map();
 export function loadFavoriteTeams(saved, current, lookupClub, fresh = false) {
   const { name, entry, year } = saved;
-  const key = JSON.stringify([name, entry.path, year]);
+  const key = JSON.stringify([name, entry.path, year, saved.proof]);
   if (!fresh && favoriteRequests.has(key)) return favoriteRequests.get(key);
 
   async function load() {
     const id = entry.path.match(/^\/Teams\/Info\/TeamRoster\/(\d+)#[^#]+$/)?.[1];
     if (!id) throw new Error('Ogiltig trupp');
-    const club = await favoriteClub(saved, lookupClub);
-    const discovered = club ? clubTeams(club, year, current, fresh).catch(() => null) : Promise.resolve(null);
     const original = (await readTeams(id, fresh)).find(team => team.entry.path === entry.path && team.entry.team === entry.team);
     const source = original?.players.filter(player => player.name === name);
     if (source?.length !== 1) return { teams: [], incomplete: false };
-    const groups = await discovered;
     const birth = source[0].birth;
+    if (saved.proof && await rosterFingerprint(birth, saved.salt) !== saved.proof) {
+      return { teams: [], incomplete: false };
+    }
+    const club = saved.proof ? await favoriteClub(saved, lookupClub) : undefined;
+    const groups = club ? await clubTeams(club, year, current, fresh).catch(() => null) : null;
     const teams = new Map([[entry.path, original]]);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(birth)) {
+    if (groups) {
       for (const team of groups?.values ?? []) {
         const matches = team.players.filter(player => player.name === name);
         if (matches.length === 1 && matches[0].birth === birth) teams.set(team.entry.path, team);
       }
     }
-    return { teams: [...teams.values()], incomplete: !groups || groups.failed || !/^\d{4}-\d{2}-\d{2}$/.test(birth) };
+    return { teams: [...teams.values()], incomplete: !groups || groups.failed };
   }
 
   const request = load().catch(() => null);

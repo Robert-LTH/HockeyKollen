@@ -8,14 +8,14 @@ export interface Card {
   fixedSeason?: boolean
   saved: boolean
   toggle: () => void
-  mount: (details: HTMLDetailsElement, season: HTMLSelectElement | null) => void
+  mount: (details: HTMLDetailsElement, season: HTMLSelectElement | null) => void | (() => void)
 }
 
 function ResultCard({ card, favorite }: { card: Card, favorite: boolean }) {
   const panel = useRef<HTMLDetailsElement>(null)
   const season = useRef<HTMLSelectElement>(null)
   useLayoutEffect(() => {
-    card.mount(panel.current!, season.current)
+    return card.mount(panel.current!, season.current)
   }, [card.mount])
 
   return (
@@ -49,7 +49,7 @@ export function Results({ list, favorite = false }: { list: List, favorite?: boo
   return (
     <ul className="result-list" id={favorite ? 'favorite-results' : 'results'}>
       {list.cards.map((card, index) => (
-        <ResultCard key={`${list.revision}:${index}:${card.id}`} card={card} favorite={favorite} />
+        <ResultCard key={favorite ? card.id : `${list.revision}:${index}:${card.id}`} card={card} favorite={favorite} />
       ))}
     </ul>
   )

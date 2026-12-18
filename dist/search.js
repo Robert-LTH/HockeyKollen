@@ -1,4 +1,4 @@
-import { clubDirectory, loadFavoriteTeams, mountClubPlayers, mountSavedPlayer } from './club-players.js';
+import { clubDirectory, loadFavoriteTeams, mountClubPlayers, mountSavedPlayer, rosterFingerprint } from './club-players.js';
 import { discoverCalendarEntries } from './calendar-refresh.js';
 import { stockholmTime } from './calendar.js';
 import { loadClubLogos, teamBadge } from './club-logos.js';
@@ -94,18 +94,21 @@ function favoriteMatches(saved, row) {
 function renderFavorites() {
   const open = new Set([...document.querySelectorAll('#favorite-results .player-details[open]')]
     .map(card => card.dataset.resultIdentity));
-  const selected = favorites.flatMap(saved => {
+  const selected = favorites.map(saved => {
     if (saved.roster) {
       const { name, entry, year } = saved.roster;
-      return [{ name, type: 'players', details: entry.team + ' · ' + seasonLabel(year),
-        entries: [], roster: saved.roster, identity: rosterKey(saved.roster) }];
+      return { name, type: 'players', details: entry.team + ' · ' + seasonLabel(year),
+        entries: [], roster: saved.roster, identity: rosterKey(saved.roster) };
     }
     const match = rows?.find(row => favoriteMatches(saved, row))
       ?? [...(archivesBySeason.get(saved.season)?.people.values() ?? [])].find(row => favoriteMatches(saved, row));
-    return [match ?? { name: saved.name, type: saved.type, details: saved.district ?? '',
-      identity: saved.identity, entries: [], pendingFavorite: saved }];
+    return match ?? { name: saved.name, type: saved.type, details: saved.district ?? '',
+      identity: saved.identity, entries: [], pendingFavorite: saved };
   });
-  view.favorites(selected.map(row => resultCard(row, 'favorites', open.has(resultIdentity(row)))));
+  view.favorites(selected.map((row, i) => {
+    const id = JSON.stringify(favorites[i]);
+    return { ...resultCard(row, 'favorites', open.has(id)), id };
+  }));
   updateNotificationFavorites(selected.flatMap(row => row.type === 'players'
     ? currentPlayers?.get(row.identity)?.entries ?? [] : row.entries));
 }
@@ -127,17 +130,20 @@ function resultCard(row, section = 'results', keepOpen = false) {
 function mountDetails(row, section, keepOpen, details, favoriteSeason) {
   const link = details.querySelector('summary');
   const meta = link.querySelector('small');
-  link.prepend(teamBadge(row.name, row.details, row.type === 'clubs'));
+  const badge = teamBadge(row.name, row.details, row.type === 'clubs');
+  link.prepend(badge);
   details.dataset.viewKey = JSON.stringify([section, row.type, row.name, row.details, row.entries[0]?.path]);
   const restored = restoredViews.get(details.dataset.viewKey);
   if (restored) restoredViews.delete(details.dataset.viewKey);
+  const listeners = new AbortController();
   if (favoriteSeason) {
+    favoriteSeason.replaceChildren();
     fillSeasons(favoriteSeason);
     favoriteSeason.value = String(favoriteSeasons.get(details.dataset.viewKey) ?? season.value);
     favoriteSeason.addEventListener('change', () => {
       favoriteSeasons.set(details.dataset.viewKey, Number(favoriteSeason.value));
       renderSeason();
-    });
+    }, { signal: listeners.signal });
   }
   let renderedSeason;
   let statisticsPanel;
@@ -285,19 +291,39 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
   cardSeasonViews.set(details, renderSeason);
   details.addEventListener('toggle', () => {
     if (details.open && details.isConnected) renderSeason();
-  });
+  }, { signal: listeners.signal });
   if (restored || keepOpen) details.open = true;
+  if (details.open) renderSeason();
+  return () => {
+    listeners.abort();
+    badge.remove();
+    while (link.nextSibling) link.nextSibling.remove();
+  };
 }
 
 const rosterKey = ({ name, entry, year }) => JSON.stringify([name, entry.path, year]);
 
-function rosterFavoriteButton(roster) {
+function rosterFavoriteButton(roster, birth) {
   const row = { name: roster.name, type: 'players', roster, entries: [], identity: rosterKey(roster) };
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'submit';
   button.dataset.rosterFavorite = rosterKey(roster);
-  button.addEventListener('click', () => toggleFavorite(row, 'results'));
+  button.addEventListener('click', async () => {
+    if (favoriteIndex(row) < 0 && globalThis.crypto?.randomUUID) {
+      button.disabled = true;
+      try {
+        const salt = crypto.randomUUID();
+        const proof = await rosterFingerprint(birth, salt);
+        if (proof) row.roster = { ...roster, salt, proof };
+      } catch {
+        // Keep the original trupp when browser cryptography is unavailable.
+      } finally {
+        button.disabled = false;
+      }
+    }
+    toggleFavorite(row, 'results');
+  });
   updateRosterButton(button, favoriteIndex(row) >= 0);
   return button;
 }
