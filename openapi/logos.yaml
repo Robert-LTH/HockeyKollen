@@ -1,0 +1,21 @@
+openapi: 3.0.3
+info:
+  title: Swehockey – klubbmärken
+  version: 1.0.0
+servers:
+  - url: https://blob.api.swehockey.net
+paths:
+  /blob/{file}:
+    get:
+      operationId: getClubLogo
+      parameters:
+        - name: file
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[a-zA-Z0-9.-]+$' }
+      responses:
+        '200':
+          description: Bild för en klubb
+          content:
+            image/*:
+              schema: { type: string, format: binary }
