@@ -47,9 +47,9 @@ for (const ambiguous of [false, true]) {
     await expect.poll(() => page.evaluate(() => window.requests.includes('menu'))).toBe(true);
     if (!ambiguous) await expect.poll(() => page.evaluate(() => window.requests.includes('HEAD:/Example11.ics'))).toBe(true);
     expect(await page.evaluate(() => window.requests.filter(x => x.startsWith('GET:')))).toEqual([]);
-    await favorite.locator(':scope > summary').click();
+    await favorite.locator(':scope > summary').press('Enter');
     const calendar = favorite.locator('.upcoming-panel');
-    await calendar.locator(':scope > summary').click();
+    await calendar.locator(':scope > summary').press('Enter');
     if (ambiguous) {
       const select = calendar.getByRole('combobox', { name: 'Välj lagkalender' });
       await expect(select).toBeVisible();
@@ -60,8 +60,8 @@ for (const ambiguous of [false, true]) {
     await expect(calendar.getByText('Isträning från lagets kalender')).toBeVisible();
     expect(await page.evaluate(() => window.requests.filter(x => x.startsWith('GET:')))).toEqual(['GET:/Example11.ics']);
     await page.reload();
-    await favorite.locator(':scope > summary').click();
-    await calendar.locator(':scope > summary').click();
+    await favorite.locator(':scope > summary').press('Enter');
+    await calendar.locator(':scope > summary').press('Enter');
     await expect(calendar.getByText('Isträning från lagets kalender')).toBeVisible();
     expect(await page.evaluate(() => window.requests.filter(x => x === 'menu'))).toEqual([]);
   });
@@ -88,9 +88,9 @@ test('Svenskalag link is offered for manual import when the provider blocks brow
   });
   await page.goto('/');
   const favorite = page.locator('#favorite-results .player-details').first();
-  await favorite.locator(':scope > summary').click();
+  await favorite.locator(':scope > summary').press('Enter');
   const calendar = favorite.locator('.upcoming-panel');
-  await calendar.locator(':scope > summary').click();
+  await calendar.locator(':scope > summary').press('Enter');
   await expect(calendar.getByRole('link', {name:'Öppna lagets eller klubbens sida på Svenskalag.se'})).toHaveAttribute('href','https://www.svenskalag.se/testkoping');
   await expect(calendar.getByText('Svenskalag.se tillåter inte alltid hämtning', {exact:false})).toBeVisible();
   await expect(calendar.getByText('Importera ICS-fil')).toBeVisible();
@@ -118,9 +118,9 @@ test('Pages address inventory provides verified Svenskalag link without fetching
   });
   await page.goto('/');
   const favorite = page.locator('#favorite-results .player-details').first();
-  await favorite.locator(':scope > summary').click();
+  await favorite.locator(':scope > summary').press('Enter');
   const calendar = favorite.locator('.upcoming-panel');
-  await calendar.locator(':scope > summary').click();
+  await calendar.locator(':scope > summary').press('Enter');
   await expect(calendar.getByRole('link', {name:'Öppna lagets eller klubbens sida på Svenskalag.se'})).toHaveAttribute('href', verified.website);
   expect(await page.evaluate(() => window.providerRequests)).toBe(0);
 });
