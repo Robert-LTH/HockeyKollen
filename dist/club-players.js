@@ -215,23 +215,21 @@ export function loadFavoriteTeams(saved, current, lookupClub, fresh = false) {
   return request;
 }
 
-export function mountSavedPlayer(saved, current, lookupClub) {
+export function mountSavedPlayer(saved, current, lookupClub, { fresh = false } = {}) {
   const panel = document.createElement('section');
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
-  const refresh = document.createElement('button');
-  refresh.type = 'button';
-  refresh.className = 'submit';
-  refresh.textContent = 'Ladda om spelarens uppgifter';
   const content = document.createElement('div');
-  panel.append(refresh, status, content);
+  panel.append(status, content);
+  let request = 0;
 
   async function show(fresh = false) {
-    refresh.disabled = true;
+    const currentRequest = ++request;
+    panel.setAttribute('aria-busy', 'true');
     status.textContent = 'Hämtar spelarens serier och grupper…';
     const result = await loadFavoriteTeams(saved, current, lookupClub, fresh);
-    refresh.disabled = false;
-    if (!panel.isConnected) return;
+    if (currentRequest !== request || !panel.isConnected) return;
+    panel.removeAttribute('aria-busy');
     if (!result) {
       status.textContent = 'Spelarens uppgifter kunde inte hämtas.';
       return;
@@ -246,7 +244,7 @@ export function mountSavedPlayer(saved, current, lookupClub) {
     content.append(playerPanel(saved.name, result.teams, saved.year, current, { fresh }));
   }
 
-  refresh.addEventListener('click', () => void show(true));
-  void show();
+  panel.addEventListener('reload-player-data', () => void show(true));
+  void show(fresh);
   return panel;
 }

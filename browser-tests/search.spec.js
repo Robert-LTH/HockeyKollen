@@ -115,6 +115,11 @@ test('select a club, season, team and player without a national player index', a
     await expect(favorite).toBeVisible();
     await favorite.click();
     await expect(page.locator('#favorite-results').getByText('Rapporterad statistik från 2 serier eller grupper')).toBeVisible();
+    const total = page.locator('#favorite-results .statistics-total');
+    await total.getByRole('button', { name: 'Stäng', exact: true }).click();
+    await expect(total.getByText('Rapporterad statistik från 2 serier eller grupper')).toBeHidden();
+    await total.getByRole('button', { name: 'Visa', exact: true }).click();
+    await expect(total.getByText('Rapporterad statistik från 2 serier eller grupper')).toBeVisible();
     await page.evaluate(() => sessionStorage.setItem('freshStats', '1'));
     await page.getByRole('button', { name: 'Ladda om spelarens uppgifter' }).click();
     await expect(page.locator('#favorite-results').getByRole('button', { name: 'Mål 10 – visa matchhändelser' })).toBeVisible();

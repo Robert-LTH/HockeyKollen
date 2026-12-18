@@ -234,13 +234,26 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     });
     const total = element('article', '');
     total.className = 'statistics-card statistics-total';
-    total.append(element('h4', 'Totalt'));
+    const header = element('header', '');
+    header.className = 'statistics-total-header';
+    const toggle = element('button', 'Stäng', 'submit');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'true');
+    const body = element('div', '');
+    body.className = 'statistics-total-body';
+    toggle.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      toggle.textContent = body.hidden ? 'Visa' : 'Stäng';
+      toggle.setAttribute('aria-expanded', String(!body.hidden));
+    });
+    header.append(element('h4', 'Totalt'), toggle);
+    total.append(header, body);
     if (records.length) {
       const seriesLabel = records.length === 1 ? '1 serie eller grupp' : `${records.length} serier eller grupper`;
-      total.append(element('p', `Rapporterad statistik från ${seriesLabel}`));
-      appendMetrics(total, totalStatistics(records.map(record => record.values)), records);
+      body.append(element('p', `Rapporterad statistik från ${seriesLabel}`));
+      appendMetrics(body, totalStatistics(records.map(record => record.values)), records);
     } else {
-      total.append(element('p', 'Ingen rapporterad statistik att summera.'));
+      body.append(element('p', 'Ingen rapporterad statistik att summera.'));
     }
     panel.append(total);
   });

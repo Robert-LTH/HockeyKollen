@@ -120,6 +120,7 @@ function resultIdentity(row) {
 function resultCard(row, section = 'results', keepOpen = false) {
   return {
     id: resultIdentity(row), name: row.name, details: row.details, club: row.type === 'clubs',
+    reloadable: !!row.roster,
     fixedSeason: !!row.roster || !!row.pendingFavorite,
     saved: favoriteIndex(row) >= 0,
     toggle: () => toggleFavorite(row, section),
@@ -147,14 +148,16 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
   }
   let renderedSeason;
   let statisticsPanel;
-  function renderSeason() {
+  let savedPanel;
+  function renderSeason(fresh = false) {
     const selectedSeason = row.roster?.year ?? favoriteSeasons.get(details.dataset.viewKey) ?? Number(season.value);
     if (favoriteSeason) favoriteSeason.value = String(selectedSeason);
     if (!details.open || renderedSeason === selectedSeason) return;
     renderedSeason = selectedSeason;
     while (link.nextSibling) link.nextSibling.remove();
     if (row.roster) {
-      details.append(mountSavedPlayer(row.roster, currentSeason, findFavoriteClub));
+      savedPanel = mountSavedPlayer(row.roster, currentSeason, findFavoriteClub, { fresh });
+      details.append(savedPanel);
       return;
     }
     if (row.pendingFavorite) {
@@ -289,6 +292,11 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
     details.append(series);
   }
   cardSeasonViews.set(details, renderSeason);
+  details.addEventListener('reload-player-data', () => {
+    details.open = true;
+    if (savedPanel) savedPanel.dispatchEvent(new Event('reload-player-data'));
+    else renderSeason(true);
+  }, { signal: listeners.signal });
   details.addEventListener('toggle', () => {
     if (details.open && details.isConnected) renderSeason();
   }, { signal: listeners.signal });

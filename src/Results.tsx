@@ -6,6 +6,7 @@ export interface Card {
   details: string
   club: boolean
   fixedSeason?: boolean
+  reloadable?: boolean
   saved: boolean
   toggle: () => void
   mount: (details: HTMLDetailsElement, season: HTMLSelectElement | null) => void | (() => void)
@@ -19,7 +20,7 @@ function ResultCard({ card, favorite }: { card: Card, favorite: boolean }) {
   }, [card.mount])
 
   return (
-    <li className={favorite && !card.fixedSeason ? 'search-hit has-favorite-season' : 'search-hit'}>
+    <li className={['search-hit', favorite && !card.fixedSeason && 'has-favorite-season', card.reloadable && 'has-player-refresh'].filter(Boolean).join(' ')}>
       <details className="player-details" ref={panel} data-result-identity={card.id}>
         <summary className={card.club ? 'result club' : 'result'}>
           <span><strong>{card.name}</strong><small>{card.details}</small></span>
@@ -30,6 +31,13 @@ function ResultCard({ card, favorite }: { card: Card, favorite: boolean }) {
         <label className="search-season favorite-season">Vald säsong
           <select ref={season} aria-label="Vald säsong" />
         </label>
+      )}
+      {card.reloadable && (
+        <button type="button" className="favorite-toggle player-data-refresh"
+          onClick={() => panel.current?.dispatchEvent(new Event('reload-player-data'))}
+          aria-label="Ladda om spelarens uppgifter" title="Ladda om spelarens uppgifter">
+          <span aria-hidden="true">↻</span>
+        </button>
       )}
       <button type="button" className="favorite-toggle" onClick={card.toggle}
         aria-pressed={card.saved} aria-label={`Favorit · ${card.name}`}
