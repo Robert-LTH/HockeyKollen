@@ -95,6 +95,7 @@ export function mountClubPlayers(club, year, current, favorite, { open = false, 
     team.add(new Option('Alla lag', ''));
     values.forEach(({ entry }, i) => team.add(new Option(entry.team + ' · ' + entry.league, i)));
     function updateTeam() {
+      panel.insertBefore(calendarSlot, result);
       result.replaceChildren();
       const selected = team.value === '' ? undefined : values[team.value];
       const entries = selected ? [selected.entry] : values.map(({ entry }) => entry);
@@ -119,10 +120,11 @@ export function mountClubPlayers(club, year, current, favorite, { open = false, 
     }
     team.addEventListener('change', updateTeam);
     player.addEventListener('change', () => {
+      panel.insertBefore(calendarSlot, result);
       result.replaceChildren();
       if (!player.value || team.value === '') return;
       const { entry, players } = values[team.value];
-      result.append(favorite({ name: player.value, entry, year, club }, players.find(person => person.name === player.value)?.birth), playerPanel(player.value, [{ entry, players }], year, current, { showCalendar: false }));
+      result.append(favorite({ name: player.value, entry, year, club }, players.find(person => person.name === player.value)?.birth), playerPanel(player.value, [{ entry, players }], year, current, { calendar: calendarSlot }));
     });
     updateTeam();
   }).catch(() => { status.textContent = 'Lagen kunde inte hämtas från Swehockey. Ladda om sidan och försök igen.'; });
@@ -143,28 +145,23 @@ function clubCalendar(entries, year, current, options) {
   calendar.addEventListener('toggle', function load() {
     if (!calendar.open) return;
     calendar.removeEventListener('toggle', load);
-    void search(year, { entries: [], teams: new Set(), leagueIds: new Set(), playerEntries: entries }, true);
+    void search(year, { entries: [], teams: new Set(), leagueIds: new Set(), playerEntries: entries, fresh: options.refreshAll }, true);
   });
   return calendar;
 }
 
-function playerPanel(name, teams, year, current, { showCalendar = true, fresh = false } = {}) {
+function playerPanel(name, teams, year, current, { calendar, fresh = false } = {}) {
   const result = document.createElement('section');
   const entries = teams.map(({ entry }) => entry);
   const selected = { name, entries };
   const rosters = new Map(teams.map(({ entry, players }) => [entry.path, new Map(players.map((person, i) => [i, person]))]));
   const stats = playerStatistics(selected, rosters, { historical: year !== current, live: true, fresh });
-  const matches = document.createElement('section');
-  const scheduleStatus = document.createElement('p');
-  scheduleStatus.setAttribute('role', 'status');
-  matches.append(scheduleStatus);
-  result.append(stats.total, recentPlayerMatches(selected.name, entries, { season: year, includeFriendlies: false }));
-  if (showCalendar) result.append(matches);
-  result.append(seriesList(entries, rosters, stats.forGroup));
-  if (!showCalendar) return result;
-  if (year === current) result.append(teamMatchCalendar(entries, { player: true, playerName: selected.name, refreshAll: fresh, discoverOnRefresh: false }));
-  const search = setupMatchResults(matches, { showCalendar: true });
-  void search(year, { entries: [], teams: new Set(), leagueIds: new Set(), playerEntries: entries, fresh }, true);
+  result.append(stats.total);
+  result.append(calendar ?? clubCalendar(entries, year, current, {
+    player: true, playerName: name, refreshAll: fresh, discoverOnRefresh: false
+  }));
+  result.append(recentPlayerMatches(name, entries, { season: year, includeFriendlies: false }),
+    seriesList(entries, rosters, stats.forGroup));
   return result;
 }
 

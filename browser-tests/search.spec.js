@@ -102,6 +102,7 @@ test('select a club, season, team and player without a national player index', a
   await page.getByLabel('Spelare i truppen').selectOption({ label: 'Robin Test' });
   await expect(page.getByRole('heading', { name: 'Spelarstatistik', exact: true })).toBeVisible();
   await expect(page.getByText('Rapporterad statistik från 1 serie eller grupp')).toBeVisible();
+  await expect(page.locator('#results .player-statistics + .club-match-calendar + .recent-panel')).toBeVisible();
   const played = page.locator('.recent-panel');
   await played.locator('summary').first().click();
   await expect(played.getByText('Other HC', { exact: true })).toBeVisible();
@@ -115,6 +116,8 @@ test('select a club, season, team and player without a national player index', a
     await expect(favorite).toBeVisible();
     await favorite.click();
     await expect(page.locator('#favorite-results').getByText('Rapporterad statistik från 2 serier eller grupper')).toBeVisible();
+    await expect(page.locator('#favorite-results .player-statistics + .upcoming-panel + .recent-panel')).toBeVisible();
+    await expect(page.locator('#favorite-results').getByText('Hämtar spelscheman från Swehockey…')).toHaveCount(0);
     const total = page.locator('#favorite-results .statistics-total');
     await total.getByRole('button', { name: 'Stäng', exact: true }).click();
     await expect(total.getByText('Rapporterad statistik från 2 serier eller grupper')).toBeHidden();
