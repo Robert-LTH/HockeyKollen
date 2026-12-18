@@ -47,3 +47,16 @@ Sök efter en klubb, välj säsong och öppna klubbkortet. Välj lag och serie o
 
 Logotyper hämtas från det genererade förbundsregistret (`dist/club-logos.json`). Vid osäker eller tvetydig matchning visas initialer. Inga klubbnamn används som specialfall i programlogiken.
 Vid Sites-publicering kan versionsnumret visas i appen genom att bygga med `VITE_APP_VERSION=<nästa Sites-version> npm run build` (standard för denna källversion är 82).
+
+
+## Automatisk publicering till GitHub Pages
+
+Efter att publicering aktiverats körs `Publish HockeyKollen to GitHub Pages` vid uppdateringar av `main` och kan även startas manuellt. Flödet måste först klara samma Chromium- och WebKit-tester som en pull request, enhetstester och kalenderkontroll. Det hämtar det befintliga offentliga sökregistret via `python3 ensure_index.py` (utan match-, historik- eller kalendersnapshots), bygger till `build/` och laddar upp enbart den statiska katalogen. Om testerna, datahämtningen eller bygget misslyckas avbryts publiceringen. Genererade data lagras inte i Git.
+
+Gör detta en gång i GitHub:
+
+1. Öppna repots [Settings → Pages](https://github.com/Robert-LTH/HockeyKollen/settings/pages). Välj **GitHub Actions** som Source under Build and deployment.
+2. Begränsa miljön `github-pages` i Settings → Environments så att endast `main` får publicera. Miljön skapas automatiskt när en första publicering behöver den.
+3. När arbetsflödet ligger på `main`: öppna Actions → Publish HockeyKollen to GitHub Pages → Run workflow → main om du behöver starta publiceringen manuellt, exempelvis om Pages aktiverades efter merge.
+
+Standardadressen är [robert-lth.github.io/HockeyKollen/](https://robert-lth.github.io/HockeyKollen/). Versionsmärkningen i Pages är `pages-<körningsnummer>` och är oberoende av Sites versionsnummer. Klientens relativa länkar, manifest och service worker testas även under repots undermapp. Favoriter, lokala kalenderkopplingar och offlinecache är knutna till webbplatsens ursprung; data från den befintliga Sites-adressen överförs inte automatiskt.
