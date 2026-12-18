@@ -51,7 +51,7 @@ Vid Sites-publicering kan versionsnumret visas i appen genom att bygga med `VITE
 
 ## Automatisk publicering till GitHub Pages
 
-Efter att publicering aktiverats körs `Publish HockeyKollen to GitHub Pages` vid uppdateringar av `main` och kan även startas manuellt. Flödet måste först klara samma Chromium- och WebKit-tester som en pull request, enhetstester och kalenderkontroll. Det hämtar det befintliga offentliga sökregistret via `python3 ensure_index.py` (utan match-, historik- eller kalendersnapshots), bygger till `build/` och laddar upp enbart den statiska katalogen. Om testerna, datahämtningen eller bygget misslyckas avbryts publiceringen. Genererade data lagras inte i Git.
+Efter att publicering aktiverats körs `Publish HockeyKollen to GitHub Pages` vid uppdateringar av `main` och kan även startas manuellt. Flödet måste först klara samma Chromium- och WebKit-tester som en pull request, enhetstester och kalenderkontroll. Det återanvänder ett högst 24 timmar gammalt offentligt sökregister från en lyckad körning på `main` i samma workflow. Saknas en kompatibel, färsk artefakt genereras indexet med `python3 ensure_index.py` (utan match-, historik- eller kalendersnapshots). Originalets generationstid och säsong behålls vid återanvändning; `public-search-index` laddas upp som separat artefakt med 30 dagars lagring. Flödet bygger till `build/` och laddar upp den statiska katalogen för Pages-publicering. Om testerna, datahämtningen eller bygget misslyckas avbryts publiceringen. Genererade data lagras inte i Git.
 
 Gör detta en gång i GitHub:
 

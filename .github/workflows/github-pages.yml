@@ -50,8 +50,17 @@ jobs:
           python3 -m unittest discover -s tests -p 'test_*.py'
           node scripts/validate-calendars.mjs
 
+      - name: Reuse fresh public search index artifact
+        id: search-artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m swehockey.search_artifact
+
       - name: Generate the public search index
-        run: python3 ensure_index.py
+        if: steps.search-artifact.outputs.reused != 'true'
+        run: |
+          python3 ensure_index.py
+          python3 -m swehockey.search_artifact stamp
 
       - name: Reuse fresh calendar address artifact
         id: calendar-artifact
@@ -82,6 +91,15 @@ jobs:
         run: npm run build
         env:
           VITE_APP_VERSION: pages-${{ github.run_number }}
+
+      - name: Upload public search index
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-search-index
+          path: dist/index-data.json
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
 
       - name: Upload calendar address inventory
         uses: actions/upload-artifact@v4
