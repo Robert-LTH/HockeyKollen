@@ -21,8 +21,8 @@ test('adapters handle known links and generic HTTPS endpoints with no suffix', a
     ['https://outlook.office365.com/owa/calendar/example/calendar.ics', 'outlook'],
     ['https://example.test/endpoint?id=123', 'ics']
   ]) assert.equal((await resolveSubscription(url)).provider, provider);
-  assert.deepEqual(await resolveSubscription('https://www.laget.se/JIFTeam11'), {
-    provider: 'laget-se', url: 'https://cal.laget.se/JIFTeam11.ics'
+  assert.deepEqual(await resolveSubscription('https://www.laget.se/TestkopingTeam11'), {
+    provider: 'laget-se', url: 'https://cal.laget.se/TestkopingTeam11.ics'
   });
   assert.deepEqual(subscriptionLinks('<a href="webcal://cal.svenskalag.se/12345.ics">Prenumerera</a>', 'https://example.test'),
     ['https://cal.svenskalag.se/12345.ics']);
@@ -66,10 +66,10 @@ test('keeps all-day dates, parses duration and rejects non-calendar content', ()
 });
 
 test('match merge needs a unique match in the followed team roster', () => {
-  const event = { type: 'match', opponent: 'Rögle BK', location: 'Ishallen' };
+  const event = { type: 'match', opponent: 'Exempelbyn BK', location: 'Ishallen' };
   const date = '2026-03-05 13:15';
-  const team = { clubName: 'Jonstorp', entries: [{ path: '/Teams/Info/TeamRoster/123#JON' }] };
-  const match = { id: '123', side: 'Hemma', game: ['2026-03-05 13:00', 'Jonstorp - Rögle BK', '', 'Ishallen'] };
+  const team = { clubName: 'Testköping', entries: [{ path: '/Teams/Info/TeamRoster/123#TST' }] };
+  const match = { id: '123', side: 'Hemma', game: ['2026-03-05 13:00', 'Testköping - Exempelbyn BK', '', 'Ishallen'] };
   assert.equal(matchingGame(event, date, team, [match, { ...match, id: '124' }]), match);
   assert.equal(matchingGame(event, date, team, [match, { ...match }]), undefined);
   assert.equal(matchingGame(event, '2026-03-05 13:25', team, [match]), undefined);

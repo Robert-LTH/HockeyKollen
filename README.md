@@ -10,7 +10,7 @@ Klienten byggs med React, TypeScript och Vite. `src/main.tsx` innehåller sökpa
 
 Parsern använder den lokalt medföljande versionen av ical.js. Vid en uppgradering, installera det låsta paketet och kopiera `node_modules/ical.js/dist/ical.min.js` till `dist/calendar/vendor/ical.js`, tillsammans med paketets LICENSE. Aktivitetskategorierna styrs i `categories.js`. Matchkalendern använder Swehockeys tider, resultat och matchdetaljer när en extern match kan kopplas entydigt till ett lag och en officiell match.
 
-Kalenderkopplingar med adresser, lokala filer och senaste lyckade import sparas på enheten i IndexedDB. Filinnehållet och de egna adresserna används bara i webbläsaren. Klienten frågar den angivna leverantören direkt. Aktivitetsfilter sparas i localStorage. Tider visas i Europe/Stockholm. En fil kan vara högst 4 MiB och återkommande händelser expanderas i ett rullande intervall från 370 dagar bakåt till 550 dagar framåt, upp till 10 000 iterationer per kalender.
+Kalenderkopplingar med adresser, lokala filer och senaste lyckade import sparas på enheten i IndexedDB. Inga klubbar eller kalenderlänkar är förvalda. Filinnehållet och de egna adresserna används bara i webbläsaren. Klienten frågar den angivna leverantören direkt. Aktivitetsfilter sparas i localStorage. Tider visas i Europe/Stockholm. En fil kan vara högst 4 MiB och återkommande händelser expanderas i ett rullande intervall från 370 dagar bakåt till 550 dagar framåt, upp till 10 000 iterationer per kalender.
 
 ## Pågående matcher
 
@@ -18,7 +18,7 @@ Matchkortet visar period och matchtid enligt Swehockeys livesida, även i helsk�
 
 ## Publika kalenderkopplingar
 
-`dist/data/team-calendars.json` kopplar ett stabilt lag-ID och födelseår till en förening och de verifierade Swehockey-truppvägar som tillhör laget. Lägg till nya truppvägar efter granskning när laget byter säsong eller serie. Registrera endast offentliga, granskade källor. Kontrollera födelseår på lagsidan och jämför kalenderns matcher med Swehockey. Lägg aldrig länkar till personliga eller medlemsbundna kalendrar i registret.
+`dist/data/team-calendars.json` är tomt som standard; appen skapar kalenderinställningar dynamiskt för vald klubb och trupp. Användaren kan lägga till sin egen prenumerationslänk eller ICS-fil. En separat installationskonfiguration kan vid behov koppla ett stabilt lag-ID och födelseår till verifierade publika Swehockey-truppvägar. Lägg till nya truppvägar efter granskning när laget byter säsong eller serie. Registrera endast offentliga, granskade källor. Kontrollera födelseår på lagsidan och jämför kalenderns matcher med Swehockey. Lägg aldrig länkar till personliga eller medlemsbundna kalendrar i registret.
 
 `node scripts/discover-calendars.mjs` härleder och kontrollerar kalenderadresser för Laget.se från kända lagsidor och skriver matchningsunderlag för granskning. För en ny förening behöver lagsidan först identifieras. `node scripts/sync-calendars.mjs` hämtar granskade publika källor och sparar ett begränsat urval med standardiserad aktivitetstyp och tider. Swehockey förser kalendern med de officiella matcherna även när en extern källa endast kan visas från den statiska kopian. Synken accepterar uttryckligen tillåtna HTTPS-värdar och sökvägar, avvisar omdirigeringar och behåller den befintliga filen vid fel. Utöka den granskade listan i `scripts/public-calendars.mjs` när en ny publicerbar leverantör kräver det.
 
@@ -45,4 +45,5 @@ Kör `npm run build` efter datagenerering och publicera innehållet i `build/`. 
 
 Sök efter en klubb, välj säsong och öppna klubbkortet. Välj lag och serie och sedan en spelare ur Swehockeys trupp. Statistik och spelschema gäller den valda truppen. Spelade matcher kontrolleras mot laguppställningar. Spelare med samma namn i samma trupp kan inte väljas när de saknar en entydig identifierare.
 
+Logotyper hämtas från det genererade förbundsregistret (`dist/club-logos.json`). Vid osäker eller tvetydig matchning visas initialer. Inga klubbnamn används som specialfall i programlogiken.
 Vid Sites-publicering kan versionsnumret visas i appen genom att bygga med `VITE_APP_VERSION=<nästa Sites-version> npm run build` (standard för denna källversion är 82).
