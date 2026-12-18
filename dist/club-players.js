@@ -1,3 +1,4 @@
+import { trackLoading } from './loading.js';
 import { loadData } from './data-cache.js';
 import { normalize } from './player-search.js';
 import { playerStatistics } from './player-statistics.js';
@@ -82,7 +83,7 @@ export function mountClubPlayers(club, year, current, favorite, { open = false, 
   status.setAttribute('role', 'status');
   status.textContent = 'Hämtar lag från Swehockey…';
   panel.append(status);
-  void clubTeams(club, year, current).then(({ values, failed }) => {
+  void trackLoading(clubTeams(club, year, current)).then(({ values, failed }) => {
     if (!panel.isConnected) return;
     status.textContent = failed ? 'Vissa trupper kunde inte hämtas.' : values.length ? '' : 'Inga lag hittades för säsongen.';
     if (!values.length) return;
@@ -246,7 +247,7 @@ export function mountSavedPlayer(saved, current, lookupClub, { fresh = false } =
     const currentRequest = ++request;
     panel.setAttribute('aria-busy', 'true');
     status.textContent = 'Hämtar spelarens serier och grupper…';
-    const result = await loadFavoriteTeams(saved, current, lookupClub, fresh);
+    const result = await trackLoading(loadFavoriteTeams(saved, current, lookupClub, fresh));
     if (currentRequest !== request || !panel.isConnected) return;
     panel.removeAttribute('aria-busy');
     if (!result) {

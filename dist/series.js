@@ -1,3 +1,4 @@
+import { trackLoading } from './loading.js';
 import { matchLink, matchNotes } from './calendar/manager.js';
 import { calendarSettings } from './calendar/settings.js';
 import { calendarLink, localStart, matchCalendarNote } from './calendar/parser.js';
@@ -135,7 +136,7 @@ function broadcastIcon(card, game, status) {
     started = true;
     status.textContent = 'Söker sändning hos Svensk Hockey TV…';
     try {
-      const url = await findBroadcast(game);
+      const url = await trackLoading(findBroadcast(game));
       if (!url) {
         status.textContent = 'Ingen direktlänk hittades. Öppna Svensk Hockey TV för att söka där.';
         return;
@@ -388,7 +389,7 @@ export function gameRow(game, note, seriesId, options = {}) {
       if (pending || !card.open || !card.isConnected) return;
       pending = true;
       noteStatus.textContent = 'Hämtar matchens kalenderuppgifter…';
-      const result = await matchNotes(game, seriesId, force).catch(() => ({ failed: true }));
+      const result = await trackLoading(matchNotes(game, seriesId, force)).catch(() => ({ failed: true }));
       pending = false;
       if (!card.isConnected) return;
       noteStatus.replaceChildren();
@@ -439,7 +440,7 @@ export function gameRow(game, note, seriesId, options = {}) {
     refresh.disabled = true;
     status.textContent = 'Hämtar matchuppgifter…';
     try {
-      const updated = await refreshGame(game, seriesId, calendarId);
+      const updated = await trackLoading(refreshGame(game, seriesId, calendarId));
       if (!row.isConnected) return;
       const detail = body.querySelector('.match-details');
       const activeTab = detail.querySelector('[aria-pressed="true"]')?.textContent;
@@ -627,7 +628,12 @@ export function setupMatchResults(panel, { showCalendar = false, showPlayerNote 
   panel.append(filterLabel, filterStatus, games.list, games.navigation);
   let selection = 0;
 
-  return async function search(season, targets, active) {
+  return function search(season, targets, active) {
+    const request = doSearch(season, targets, active);
+    return active && targets ? trackLoading(request) : request;
+  };
+
+  async function doSearch(season, targets, active) {
     const current = ++selection;
     const isCurrent = () => current === selection && panel.isConnected;
     panel.hidden = !active;
@@ -813,13 +819,13 @@ export function seriesList(entries, rosters, groupStatistics, restoredSeries, di
           content.append(message);
           table.append(content);
           try {
-            let groups = await loadData(`standings/${id}.json`).catch(() => []);
+            let groups = await trackLoading(loadData(`standings/${id}.json`)).catch(() => []);
             for (const view of ['Standings', 'Overview']) {
               if (groups.length) break;
-              groups = await loadData(`${swehockey}/ScheduleAndResults/${view}/${id}`, {
+              groups = await trackLoading(loadData(`${swehockey}/ScheduleAndResults/${view}/${id}`, {
                 parse: markup => readStandings(new DOMParser().parseFromString(markup, 'text/html')),
                 request: { credentials: 'omit', referrerPolicy: 'no-referrer' }
-              }).catch(error => {
+              })).catch(error => {
                 if (view === 'Overview') throw error;
                 return [];
               });
@@ -879,13 +885,13 @@ export function seriesList(entries, rosters, groupStatistics, restoredSeries, di
           const count = rows.length ? `${rows.length} matcher i serien` : 'Inga matcher finns i indexet för den här serien.';
           status.textContent = checkedAt ? `${count} · Hämtat från Swehockey ${stockholmTime(new Date(checkedAt))}` : count;
         }
-        const fresh = getCurrentGames(id);
-        getGames(id).then(cached => {
+        const fresh = trackLoading(getCurrentGames(id));
+        trackLoading(getGames(id)).then(cached => {
           if (!rows) show(cached);
         }).catch(() => {});
         fresh.then(({ rows: current, checkedAt }) => show(current, checkedAt)).catch(() => {
           if (request !== selection) return;
-          getGames(id).then(cached => {
+          trackLoading(getGames(id)).then(cached => {
             if (request !== selection) return;
             if (!rows) show(cached);
             status.textContent += ' · Sparat spelschema visas.';
@@ -893,7 +899,7 @@ export function seriesList(entries, rosters, groupStatistics, restoredSeries, di
             if (request === selection) status.textContent = 'Matchlistan kunde inte laddas. Välj serien igen.';
           });
         });
-        jonstorpCalendar([...teams].map(([path, team]) => ({ path, team }))).then(calendar => {
+        trackLoading(jonstorpCalendar([...teams].map(([path, team]) => ({ path, team })))).then(calendar => {
           if (request !== selection) return;
           calendarEntries = new Map(calendar.map(entry => [matchKey(entry.game), entry]));
           if (rows) games.updateRenderer(renderRow);
@@ -912,7 +918,7 @@ export function seriesList(entries, rosters, groupStatistics, restoredSeries, di
     section.dataset.checked = 'true';
     discoveryStatus.textContent = 'Kontrollerar gruppspel och serier…';
     try {
-      const result = await discover();
+      const result = await trackLoading(discover());
       for (const [path, players] of result.rosters ?? []) {
         if (!rosters.has(path)) rosters.set(path, players);
       }
@@ -1152,9 +1158,9 @@ export function teamMatchCalendar(entries, { livePanel, player, playerName, club
     now = stockholmTime(new Date());
     try {
       await loadInitial();
-      const updateFeed = settings.refresh(true);
+      const updateFeed = trackLoading(settings.refresh(true));
       const discovery = discoverOnRefresh
-        ? await discoverCalendarEntries(entries, clubPaths, playerName) : { entries, incomplete: false };
+        ? await trackLoading(discoverCalendarEntries(entries, clubPaths, playerName)) : { entries, incomplete: false };
       discoveryIncomplete = discovery.incomplete;
       for (const [id, group] of seriesForEntries(discovery.entries)) {
         const previous = series.get(id);
@@ -1166,7 +1172,7 @@ export function teamMatchCalendar(entries, { livePanel, player, playerName, club
         await Promise.all(ids.slice(offset, offset + 6).map(async id => {
           try {
             currentSchedules.delete(id);
-            const result = await getCurrentGames(id);
+            const result = await trackLoading(getCurrentGames(id));
             loaded.set(id, result);
             if (result.liveChecked) failed.delete(id);
             else failed.add(id);
@@ -1212,8 +1218,8 @@ export function teamMatchCalendar(entries, { livePanel, player, playerName, club
   panel.addEventListener('toggle', () => {
     clearInterval(refreshTimer);
     if (!panel.open) return;
-    if (initialLoad) void settings.refresh();
-    else void loadInitial();
+    if (initialLoad) void trackLoading(settings.refresh());
+    else void trackLoading(loadInitial());
     refreshTimer = setInterval(() => {
       if (!panel.isConnected || !panel.open) clearInterval(refreshTimer);
       else if (document.visibilityState === 'visible') void settings.refresh();
@@ -1345,12 +1351,12 @@ export function recentPlayerMatches(name, entries, { season, includeFriendlies =
     for (let index = 0; index < newest.length && found.length < limit; index += 4) {
       if (!panel.isConnected || request !== query) return;
       const batch = newest.slice(index, index + 4);
-      const results = await Promise.all(batch.map(match => {
+      const results = await trackLoading(Promise.all(batch.map(match => {
         if (!lineups.has(match)) {
           lineups.set(match, playerInLineup(match.game[4], name, match.clubs).catch(() => null));
         }
         return lineups.get(match);
-      }));
+      })));
       for (const [offset, included] of results.entries()) {
         if (included === null) incomplete = true;
         if (!included) continue;
@@ -1374,7 +1380,7 @@ export function recentPlayerMatches(name, entries, { season, includeFriendlies =
   panel.addEventListener('toggle', async function start() {
     if (!panel.open) return;
     panel.removeEventListener('toggle', start);
-    candidates = await load();
+    candidates = await trackLoading(load());
     void show();
   });
   return panel;
