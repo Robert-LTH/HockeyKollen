@@ -1,0 +1,102 @@
+// Discover public team calendars from the federation's exact team contact and
+// the club/provider's own directory, never from a guessed team slug.
+import { readText, requestOptions } from './providers.js';
+
+const requests = new Map();
+const key = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const first = value => key(value).split(' ')[0].replace(/s$/, '');
+const age = value => [...new Set([...String(value ?? '').matchAll(/\b[UJ](\d{1,2})(?:[PF])?\b/gi)].map(match => Number(match[1])))];
+const variant = value => /\b(?:bla|rod|vit|svart|gron|gul|orange|[ab])\b/i.test(key(value));
+const safeSlug = value => typeof value === 'string' && /^[a-z0-9_-]+$/i.test(value);
+const publicOptions = () => ({ ...requestOptions(), redirect: 'error' });
+
+async function read(url) {
+  return readText(await fetch(url, publicOptions()));
+}
+
+export function contactDomains(html, teamName) {
+  const document = new DOMParser().parseFromString(html, 'text/html');
+  const matches = [...document.querySelectorAll('h3')].filter(node => key(node.textContent) === key(teamName));
+  const result = new Set();
+  for (const heading of matches) {
+    const row = heading.closest('.row');
+    if (!row) continue;
+    // Do not crawl personal email providers, generic hosts or unrelated domains.
+    for (const match of row.textContent.matchAll(/\b[\w.+-]+@([a-z0-9.-]+\.[a-z]{2,})\b/gi)) {
+      const domain = match[1].toLowerCase();
+      const stem = first(teamName);
+      if (stem.length >= 4 && domain.replace(/-/g, '').startsWith(stem)
+        && /^[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(domain)) result.add(domain);
+    }
+  }
+  return [...result];
+}
+
+export function providerSite(html, teamName) {
+  // Laget.se's public custom-domain frontend exposes the club site metadata.
+  // Read its JSON, not its scripts; never execute provider page content.
+  if (!html.includes('.laget.se/Public/Frontend/')) return;
+  const match = html.match(/window\.trackingData\s*=\s*(\{[\s\S]*?\});/);
+  if (!match) return;
+  try {
+    const site = JSON.parse(match[1]).site;
+    if (/^\d+$/.test(site?.siteId) && first(site.siteName) === first(teamName)) return site.siteId;
+  } catch { /* A changed provider format is not evidence. */ }
+}
+
+export function menuCandidates(menu) {
+  const candidates = new Map();
+  function visit(item, depth = 0) {
+    if (!item || depth > 8) return;
+    if (item.type === 'site' && safeSlug(item.url) && typeof item.name === 'string' && item.name.length <= 160) {
+      const url = 'https://cal.laget.se/' + item.url + '.ics';
+      candidates.set(url.toLowerCase(), { name: item.name, provider: 'laget-se', url });
+    }
+    if (Array.isArray(item.children)) for (const child of item.children.slice(0, 100)) visit(child, depth + 1);
+  }
+  visit(menu?.teamPicker);
+  return [...candidates.values()];
+}
+
+export function unambiguousCandidate(entry, candidates) {
+  const ages = age(entry.league);
+  if (ages.length !== 1 || variant(entry.team)) return;
+  const sex = value => String(value ?? '').match(/\b[UJ]\d{1,2}([PF])\b/i)?.[1]?.toUpperCase();
+  const matches = candidates.filter(candidate => age(candidate.name).length === 1 && age(candidate.name)[0] === ages[0]);
+  if (matches.some(candidate => variant(candidate.name) || (sex(entry.league) === 'F' && sex(candidate.name) !== 'F')
+    || (sex(entry.league) === 'P' && sex(candidate.name) === 'F'))) return;
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
+export async function validateAddress(candidate) {
+  const url = new URL(candidate.url);
+  if (url.protocol !== 'https:' || url.hostname !== 'cal.laget.se' || url.username || url.password
+    || url.port || url.search || url.hash || !/^\/[a-z0-9_-]+\.ics$/i.test(url.pathname)) throw new Error('Ogiltig kalenderadress.');
+  // Confirm the public address without downloading or persisting activities.
+  const response = await fetch(url, { ...publicOptions(), method: 'HEAD' });
+  if (!response.ok || !/calendar|octet-stream/i.test(response.headers.get('content-type') ?? '')) {
+    throw new Error('Kalenderadressen kunde inte bekräftas.');
+  }
+  return candidate;
+}
+
+export function discoverTeam(entry) {
+  const id = entry.path?.match(/^\/Teams\/Info\/TeamRoster\/(\d+)#[^#]+$/)?.[1];
+  if (!id) return Promise.resolve([]);
+  const cacheKey = JSON.stringify([entry.team, id]);
+  if (!requests.has(cacheKey)) {
+    const task = (async () => {
+      const html = await read('https://stats.swehockey.se/Teams/Info/Contacts/' + id);
+      const domains = contactDomains(html, entry.team);
+      if (domains.length !== 1) return [];
+      const home = await read('https://' + domains[0] + '/');
+      const siteId = providerSite(home, entry.team);
+      if (!siteId) return [];
+      const menu = JSON.parse(await read('https://www.laget.se/api2/frontpage/' + siteId + '/menu'));
+      return menuCandidates(menu);
+    })().catch(() => []);
+    requests.set(cacheKey, task);
+    task.then(value => { if (!value.length) requests.delete(cacheKey); });
+  }
+  return requests.get(cacheKey);
+}

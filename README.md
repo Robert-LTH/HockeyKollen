@@ -60,3 +60,10 @@ Gör detta en gång i GitHub:
 3. När arbetsflödet ligger på `main`: öppna Actions → Publish HockeyKollen to GitHub Pages → Run workflow → main om du behöver starta publiceringen manuellt, exempelvis om Pages aktiverades efter merge.
 
 Standardadressen är [robert-lth.github.io/HockeyKollen/](https://robert-lth.github.io/HockeyKollen/). Versionsmärkningen i Pages är `pages-<körningsnummer>` och är oberoende av Sites versionsnummer. Klientens relativa länkar, manifest och service worker testas även under repots undermapp. Favoriter, lokala kalenderkopplingar och offlinecache är knutna till webbplatsens ursprung; data från den befintliga Sites-adressen överförs inte automatiskt.
+
+
+## Automatisk identifiering av lagkalender
+
+När en spelare väljs, eller när en sparad aktuell spelarfavorit öppnas igen, försöker appen hitta lagets publika kalenderadress i bakgrunden. Den använder lagets aktuella Swehockey-trupp, exakt lagkontakt och klubbens egen webbplats. För Laget.se identifieras klubbens offentliga lagmeny och en entydigt matchande åldersgrupp. Kalenderadressen kontrolleras med HEAD, sparas lokalt för truppen och aktiviteter hämtas först när kalendern behöver visas. Inga förhandssynkade kalendrar eller förvalda klubbnamn behövs.
+
+När flera lag matchar, eller när klubbens webbplats/leverantör inte kan läsas i webbläsaren, visas kalenderinställningarna så att användaren kan välja ur tillgängliga publika lag, ange lagets kalenderadress eller importera ICS. Manuellt valda och avstängda kalendrar behålls. Laget.se:s publika menydatastruktur är inte ett dokumenterat stabilt API; om leverantören ändrar formatet faller appen tillbaka på manuellt val. Befintliga kalenderkällor och offlinefunktioner fungerar som tidigare.

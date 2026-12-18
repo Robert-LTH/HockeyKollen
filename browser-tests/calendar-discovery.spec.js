@@ -1,0 +1,68 @@
+import { test, expect } from 'playwright/test';
+
+for (const ambiguous of [false, true]) {
+  test(ambiguous ? 'ambiguous team calendar asks the user to choose' : 'favorite discovers the public calendar address before opening and fetches activities on demand', async ({ page }) => {
+    await page.route('**/data/team-calendars.json', route => route.fulfill({ json: { schemaVersion: 1, teams: [] } }));
+    await page.addInitScript(({ ambiguous }) => {
+      const team = 'Testköpings HF';
+      const path = '/Teams/Info/TeamRoster/90003#TST';
+      localStorage.setItem('hockeykollen.favorites.v1', JSON.stringify([{ name: 'Test, Robin', type: 'players', paths: [path] }]));
+      window.requests = [];
+      const original = window.fetch.bind(window);
+      window.fetch = (input, options) => {
+        const url = new URL(String(input), location.href);
+        const method = options?.method ?? 'GET';
+        if (url.hostname === 'stats.swehockey.se') {
+          if (url.pathname === '/Teams/Info/Contacts/90003') {
+            window.requests.push('contact');
+            return Promise.resolve(new Response('<div class="row"><div><h3>' + team + '</h3></div><div><h3>kontakt@testkoping.se</h3></div></div>'));
+          }
+          return Promise.reject(new TypeError('Fixture offline'));
+        }
+        if (url.hostname === 'testkoping.se') {
+          window.requests.push('website');
+          return Promise.resolve(new Response('<script src="https://g-content.laget.se/Public/Frontend/test.js"></script><script>window.trackingData = {"site":{"siteId":"123","siteName":"Testköping Hockey"}};</script>'));
+        }
+        if (url.hostname === 'www.laget.se' && url.pathname === '/api2/frontpage/123/menu') {
+          window.requests.push('menu');
+          return Promise.resolve(new Response(JSON.stringify({teamPicker: {children: [
+            {type:'site',name:'Team 11 (U16)',url:'Example11'},
+            {type:'site',name:'Team 12 (U15)',url:'Example12'},
+            ...(ambiguous ? [{type:'site',name:'Team 11 Blå (U16)',url:'Example11Blue'}] : [])
+          ]}})));
+        }
+        if (url.hostname === 'cal.laget.se') {
+          window.requests.push(method + ':' + url.pathname);
+          const date = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10).replaceAll('-', '');
+          return Promise.resolve(new Response(method === 'HEAD' ? null : [
+            'BEGIN:VCALENDAR','VERSION:2.0','BEGIN:VEVENT','UID:example','DTSTART:' + date + 'T100000Z',
+            'SUMMARY:Isträning från lagets kalender','END:VEVENT','END:VCALENDAR'].join('\r\n'), {headers:{'Content-Type':'text/calendar'}}));
+        }
+        return original(input, options);
+      };
+    }, { ambiguous });
+    await page.goto('/');
+    const favorite = page.locator('#favorite-results .player-details').first();
+    await expect(favorite).toBeVisible();
+    await expect.poll(() => page.evaluate(() => window.requests.includes('menu'))).toBe(true);
+    if (!ambiguous) await expect.poll(() => page.evaluate(() => window.requests.includes('HEAD:/Example11.ics'))).toBe(true);
+    expect(await page.evaluate(() => window.requests.filter(x => x.startsWith('GET:')))).toEqual([]);
+    await favorite.locator(':scope > summary').click();
+    const calendar = favorite.locator('.upcoming-panel');
+    await calendar.locator(':scope > summary').click();
+    if (ambiguous) {
+      const select = calendar.getByRole('combobox', { name: 'Välj lagkalender' });
+      await expect(select).toBeVisible();
+      await expect(select.locator('option')).toHaveCount(4);
+      await select.selectOption({label:'Team 11 (U16) · Laget.se'});
+      await calendar.getByRole('button', {name:'Använd vald kalender'}).click();
+    }
+    await expect(calendar.getByText('Isträning från lagets kalender')).toBeVisible();
+    expect(await page.evaluate(() => window.requests.filter(x => x.startsWith('GET:')))).toEqual(['GET:/Example11.ics']);
+    await page.reload();
+    await favorite.locator(':scope > summary').click();
+    await calendar.locator(':scope > summary').click();
+    await expect(calendar.getByText('Isträning från lagets kalender')).toBeVisible();
+    expect(await page.evaluate(() => window.requests.filter(x => x === 'menu'))).toEqual([]);
+  });
+}
