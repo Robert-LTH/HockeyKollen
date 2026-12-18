@@ -10,7 +10,7 @@ const cache = new Map();
 const historicalCache = new Map();
 
 const skaterFields = [
-  ['GP', 'Matcher'], ['G', 'Mål'], ['A', 'Assist'], ['TP', 'Poäng'], ['PIM', 'Utvisningsminuter']
+  ['GP', 'Spelade matcher'], ['G', 'Mål'], ['A', 'Assist'], ['TP', 'Poäng'], ['PIM', 'Utvisningsminuter']
 ];
 const goalieFields = [
   ['GPI', 'Matcher i mål'], ['SVS%', 'Räddningsprocent'], ['GAA', 'Insläppta mål per 60 min'],
@@ -277,7 +277,7 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     total.append(header, body);
     if (records.length) {
       const seriesLabel = records.length === 1 ? '1 serie eller grupp' : `${records.length} serier eller grupper`;
-      body.append(element('p', `Rapporterad statistik från ${seriesLabel}`));
+      body.append(element('p', `Vald spelare: ${player.name}`), element('p', `Rapporterad statistik från ${seriesLabel}`));
       appendMetrics(body, totalStatistics(records.map(record => record.values)), records);
     } else {
       body.append(element('p', 'Ingen rapporterad statistik att summera.'));
@@ -291,7 +291,7 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     const heading = element('h5', 'Spelarstatistik i gruppen');
     const message = element('p', 'Laddar spelarstatistik…');
     message.setAttribute('role', 'status');
-    section.append(heading, message);
+    section.append(heading, element('p', `Vald spelare: ${player.name}`), message);
 
     const groupRequests = requests.filter((_, index) => entries[index].path.split('#')[0].endsWith(`/${id}`));
     Promise.allSettled(groupRequests).then(outcomes => {

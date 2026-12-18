@@ -50,15 +50,43 @@ async function clubTeams(club, year, current, fresh = false) {
   const groups = archived ? await collect(ids, async id =>
     (await historicalSeries(id, seasonLabel(year, '-'), { fresh })).map(([group]) => group)) : { values: ids, failed: false };
   const names = team => normalize(team).replace(/ [a-z0-9]$/, '');
-  const teams = await collect([...new Set(groups.values)], async id => {
-    return (await readTeams(id, fresh)).filter(({ entry }) => names(entry.team) === names(club.name));
-  });
-  return { values: teams.values, failed: groups.failed || teams.failed };
+  const seen = new Set();
+  const values = [];
+  let failed = groups.failed;
+  let pending = new Set(groups.values);
+  while (pending.size) {
+    const batch = [...pending];
+    pending = new Set();
+    batch.forEach(id => seen.add(id));
+    const teams = await collect(batch, async id => {
+      const roster = await readTeams(id, fresh, doc => {
+        // A club overview may link only to its first group; the roster menu
+        // exposes other groups and knockout rounds in the same season.
+        for (const related of seasonGroups(doc, year)) {
+          if (!seen.has(related)) pending.add(related);
+        }
+      });
+      return roster.filter(({ entry }) => names(entry.team) === names(club.name));
+    });
+    values.push(...teams.values);
+    failed ||= teams.failed;
+  }
+  return { values, failed };
 }
 
-async function readTeams(id, fresh) {
+function seasonGroups(doc, year) {
+  const season = label => label === seasonLabel(year, '-');
+  const seasonLink = [...doc.querySelectorAll('#menuUl li > a[href]')].find(link => season(label(link)));
+  // Only siblings under the matching season, not earlier seasons or the
+  // global league menu. IDs are always verified by fetching their rosters.
+  return [...(seasonLink?.parentElement.querySelectorAll(':scope > ul > li > a[href]') ?? [])]
+    .flatMap(link => link.getAttribute('href').match(/^\/ScheduleAndResults\/Overview\/(\d+)$/)?.[1] ?? []);
+}
+
+async function readTeams(id, fresh, discover) {
   const path = '/Teams/Info/TeamRoster/' + id;
-  const doc = await page(path, fresh);
+  const doc = discover && !fresh ? await page(path, true).catch(() => page(path, false)) : await page(path, fresh);
+  discover?.(doc);
   if (!doc.querySelector('h1')) throw new Error('Swehockey svarade utan truppsida');
   return [...doc.querySelectorAll('a[id] + table.tblBorderNoPad')].flatMap(table => {
     const team = label(table.querySelector('th.tdTitle'));

@@ -48,13 +48,18 @@ test('select a club, season, team and player without a national player index', a
     const pages = {
       '/': '<a href="/District/Test">Test</a>',
       '/District/Test': '<select><option value="' + club + '">Example HC</option></select>',
-      [club]: '<h1>Example HC</h1><a href="/ScheduleAndResults/Overview/124">Grupp B</a>',
+      [club]: '<h1>Example HC</h1>',
       '/Teams/Info/TeamRoster/124': '<h1>Grupp B</h1><a id="BBB"></a><table class="tblBorderNoPad">' +
         '<tr><th class="tdTitle">Example HC B</th></tr><tr><td>2</td><td><strong>Test, Robin</strong></td><td>2000-01-01</td><td>F</td></tr></table>',
       '/ScheduleAndResults/Schedule/124': '<table id="groupStandingResultContent"><tr><td>' +
         '<span class="dateLink">2026-12-21 12:00</span></td><td>Example HC B - Lag B</td>' +
         '<td></td><td>Ishallen</td></tr></table>',
-      '/Teams/Info/TeamRoster/123': '<h1>Grupp A</h1><a id="AAA"></a><table class="tblBorderNoPad">' +
+      '/Teams/Info/TeamRoster/123': '<h1>Grupp A</h1>' +
+        '<div id="menuUl"><ul><li><a href="/ScheduleAndResults/Overview/123">2026-27</a><ul>' +
+        '<li><a href="/ScheduleAndResults/Overview/123">Grupp A</a></li>' +
+        '<li><a href="/ScheduleAndResults/Overview/124">Grupp B</a></li></ul></li>' +
+        '<li><a href="/ScheduleAndResults/Overview/100">2025-26</a></li></ul></div>' +
+        '<a id="AAA"></a><table class="tblBorderNoPad">' +
         '<tr><th class="tdTitle">Example HC</th></tr><tr><td>1</td><td><strong>Test, Robin</strong></td><td>2000-01-01</td><td>F</td></tr></table>',
       '/Teams/Info/PlayersByTeam/123': '<a id="AAA"></a><table class="tblBorderNoPad"><tr><td><table class="tblContent">' +
         '<tr><th>Name</th><th>GP</th><th>G</th></tr><tr><td>Test, Robin</td><td>2</td><td>3</td></tr></table></td></tr></table>',
@@ -102,6 +107,7 @@ test('select a club, season, team and player without a national player index', a
   await page.getByLabel('Spelare i truppen').selectOption({ label: 'Robin Test' });
   await expect(page.getByRole('heading', { name: 'Spelarstatistik', exact: true })).toBeVisible();
   await expect(page.getByText('Rapporterad statistik från 2 serier eller grupper')).toBeVisible();
+  await expect(page.getByText('Vald spelare: Robin Test', { exact: true })).toBeVisible();
   await expect(calendar.getByText('Lag A', { exact: true })).toBeVisible();
   await expect(calendar.getByText('Lag B', { exact: true })).toBeVisible();
   await page.getByLabel('Spelare i truppen').selectOption({ label: 'Välj spelare' });
