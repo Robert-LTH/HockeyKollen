@@ -1,3 +1,4 @@
+import { clubDirectory, mountClubPlayers } from './club-players.js';
 import { discoverCalendarEntries } from './calendar-refresh.js';
 import { stockholmTime } from './calendar.js';
 import { loadClubLogos, teamBadge } from './club-logos.js';
@@ -56,7 +57,7 @@ function reloadApp() {
     sectionOpen: card.querySelector('.series-list-panel')?.open,
     calendarOpen: card.querySelector('.upcoming-panel')?.open
   }));
-  history.replaceState({ ...history.state, search: { value: input.value, season: season.value, filter, submitted, views, refresh: true } }, '');
+  history.replaceState({ ...history.state, search: { value: input.value, season: season.value, submitted, views, refresh: true } }, '');
   location.reload();
 }
 cacheRefresh.addEventListener('click', reloadApp);
@@ -66,9 +67,6 @@ let rows;
 let matchEntries;
 let indexDigest;
 let currentPlayers;
-let selectedArchive;
-let archiveUnavailable = false;
-let archiveSelection = 0;
 const archivesBySeason = new Map();
 let favorites = [];
 try {
@@ -79,7 +77,6 @@ try {
 }
 const rosters = new Map();
 let failed = false;
-let filter = 'all';
 let submitted = false;
 const cardSeasonViews = new WeakMap();
 const favoriteSeasons = new Map();
@@ -139,6 +136,9 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
     if (!details.open || renderedSeason === selectedSeason) return;
     renderedSeason = selectedSeason;
     while (link.nextSibling) link.nextSibling.remove();
+    if (row.type === 'clubs' && row.clubPaths.length) {
+      details.append(mountClubPlayers(row.clubPaths[0], selectedSeason, currentSeason));
+    }
     const historical = selectedSeason !== currentSeason;
     const currentPlayer = row.type === 'players' && !historical ? currentPlayers.get(row.identity) : undefined;
     let historicalPlayer;
@@ -297,31 +297,6 @@ async function getArchive(year) {
   return archive;
 }
 
-async function updateSeasonIndex() {
-  if (!rows) return;
-  const year = Number(season.value);
-  const request = ++archiveSelection;
-  const openCards = new Set([...results.querySelectorAll('.player-details[open]')]
-    .map(card => card.dataset.resultIdentity));
-  selectedArchive = archivesBySeason.get(year);
-  archiveUnavailable = false;
-  if (year !== currentSeason && !archivesBySeason.has(year)) {
-    render(openCards);
-    updateMatches();
-    try {
-      const archive = await getArchive(year);
-      if (request !== archiveSelection) return;
-      selectedArchive = archive;
-    } catch {
-      if (request !== archiveSelection) return;
-      archiveUnavailable = true;
-      selectedArchive = null;
-    }
-  }
-  render(openCards);
-  updateMatches();
-}
-
 function render(openCards = new Set()) {
   const query = normalize(input.value);
   if (!query) return view.results([], '');
@@ -333,22 +308,11 @@ function render(openCards = new Set()) {
   }
   const words = query.split(' ');
   const rank = row => row.key === query ? 0 : row.key.startsWith(query) ? 1 : 2;
-  const historical = Number(season.value) !== currentSeason;
-  const choices = historical
-    ? [...rows.filter(row => row.type === 'clubs'), ...(selectedArchive?.people.values() ?? [])] : rows;
-  if (historical && selectedArchive === undefined && filter !== 'clubs') {
-    return view.results([], 'Laddar säsongens spelartrupper…');
-  }
-  const matches = choices.filter(row => (filter === 'all' || row.type === filter)
-    && [...row.searchKeys].some(key => words.every(word => key.includes(word))))
+  const matches = rows.filter(row => row.type === 'clubs' && words.every(word => row.key.includes(word)))
     .sort((left, right) => rank(left) - rank(right) || left.name.localeCompare(right.name, 'sv'));
-  let message = matches.length
+  const message = matches.length
     ? `${matches.length.toLocaleString('sv-SE')} träffar · Visar ${Math.min(limit, matches.length)}`
-    : 'Inga träffar. Prova ett kortare namn eller välj Alla.';
-  if (historical && filter !== 'clubs' && !selectedArchive) {
-    message += archiveUnavailable ? ' Säsongens spelartrupper kunde inte hämtas.'
-      : ' Historiska spelartrupper saknas för säsongen.';
-  }
+    : 'Inga träffar. Prova ett kortare klubbnamn.';
   const cards = matches.slice(0, limit).map(row => resultCard(row, 'results', openCards.has(resultIdentity(row))));
   view.results(cards, message, matches.length > limit);
 }
@@ -357,90 +321,18 @@ function updateMatches() {
   const query = normalize(input.value);
   const active = submitted && query.length >= 2;
   let targets;
-  const historical = Number(season.value) !== currentSeason;
-  if (active && rows && (!historical || selectedArchive !== undefined || filter === 'clubs')) {
+  if (active && rows) {
     const words = query.split(' ');
-    const matches = value => words.every(word => value.includes(word));
-    const entries = new Map();
-    const teams = new Set();
-    const playerEntries = new Map();
-    const leagueIds = new Set();
-    if (filter !== 'clubs') {
-      const seasonPlayers = historical ? [...(selectedArchive?.people.values() ?? [])] : rows;
-      const people = seasonPlayers.filter(row => row.type === 'players'
-        && words.every(word => row.key.split(' ').some(part => part.startsWith(word))));
-      const exact = people.filter(person => person.key === query);
-      for (const player of exact.length ? exact : people) {
-        for (const entry of player.entries) {
-          playerEntries.set(entry.path, entry);
-        }
-      }
-    }
-    if (filter !== 'players') {
-      for (const entry of matchEntries) {
-        const team = normalize(entry.team);
-        const leagueMatch = filter === 'all' && matches(normalize(entry.league));
-        const teamMatch = matches(team);
-        if (!leagueMatch && !teamMatch) continue;
-        entries.set(entry.path, entry);
-        if (teamMatch) teams.add(team);
-        if (leagueMatch) {
-          const id = entry.path.match(/\/(\d+)#/)?.[1];
-          if (id) leagueIds.add(id);
-        }
-      }
-    }
-    const playerStatus = historical && filter !== 'clubs' && !selectedArchive
-      ? archiveUnavailable ? 'Säsongens spelartrupper kunde inte hämtas.'
-        : 'Historiska spelartrupper saknas för säsongen.' : undefined;
-    targets = { entries: [...entries.values()], teams, playerEntries: [...playerEntries.values()], leagueIds, playerStatus };
+    const entries = matchEntries.filter(entry => words.every(word => normalize(entry.team).includes(word)));
+    targets = { entries, teams: new Set(entries.map(entry => normalize(entry.team))), leagueIds: new Set() };
   }
   matchResults(Number(season.value), targets, active);
 }
 
-// A name alone is not a Swehockey identifier. Resolve it locally first and
-// only query the public club/roster pages for a single current-season match.
-let liveRequest = 0;
-async function lookupLive() {
-  const request = ++liveRequest;
-  view.live('', []);
-  const query = normalize(input.value);
-  if (!submitted || !rows || Number(season.value) !== currentSeason || query.length < 2) return;
-
-  const matches = rows.filter(row => (filter === 'all' || filter === row.type) && row.key.includes(query));
-  const exact = matches.filter(row => row.key === query);
-  const candidates = exact.length ? exact : matches;
-  if (candidates.length !== 1) return;
-  const row = candidates[0];
-  const player = row.type === 'players' ? row : undefined;
-  const paths = calendarClubPaths(row, player);
-  if (!paths.length && !row.entries.length) return;
-
-  view.live('Kontrollerar trupper hos Swehockey…', []);
-  try {
-    const { entries, rosters, incomplete } = await discoverCalendarEntries(row.entries, paths, player?.name);
-    if (request !== liveRequest) return;
-    const teams = entries.filter(entry => {
-      const roster = rosters?.get(entry.path);
-      return roster && (!player || roster.has(player.name.normalize('NFC').toLocaleLowerCase('sv')));
-    }).map(({ team, league, path }) => ({ team, league, path }));
-    view.live(teams.length
-      ? 'Trupper hos Swehockey för ' + row.name + (incomplete ? ' (delvis hämtade)' : '')
-      : 'Kunde inte bekräfta aktuella trupper hos Swehockey. Visar registret.', teams);
-  } catch {
-    if (request === liveRequest) view.live('Swehockey kunde inte nås. Visar registret.', []);
-  }
-}
-
 function update() {
-  void lookupLive();
   updateMatches();
   limit = 30;
   render();
-}
-export function selectFilter(value) {
-  filter = value;
-  update();
 }
 export function search(submit) {
   submitted = submit;
@@ -449,9 +341,9 @@ export function search(submit) {
 }
 
 export function changeSeason() {
-  void lookupLive();
   limit = 30;
-  void updateSeasonIndex();
+  render(new Set([...results.querySelectorAll('.player-details[open]')].map(card => card.dataset.resultIdentity)));
+  updateMatches();
   for (const card of document.querySelectorAll('.player-details[open], #favorite-results .player-details')) {
     cardSeasonViews.get(card)?.();
   }
@@ -465,7 +357,6 @@ export function connect(callbacks) {
   view = callbacks;
   restoreSearch();
   void loadIndex();
-  return filter;
 }
 
 function restoreSearch() {
@@ -475,17 +366,10 @@ function restoreSearch() {
       season.value = restoredSearch.season;
     }
     submitted = restoredSearch.submitted === true;
-    selectFilter(restoredSearch.filter);
+    update();
     history.replaceState({ ...history.state, search: null }, '');
   } else {
-    const player = new URLSearchParams(location.search).get('player');
-    if (player) {
-      input.value = player;
-      submitted = true;
-      selectFilter('players');
-    } else {
-      update();
-    }
+    update();
   }
 }
 const calendarClubs = new Map();
@@ -532,11 +416,18 @@ async function loadIndex() {
     ];
     document.querySelector('#updated').textContent = `Register hämtat ${updated} · Trupper från serier och klubbsidor på Swehockey`;
   } catch {
-    failed = true;
+    try {
+      rows = (await clubDirectory()).map(([name, district, path]) => {
+        const key = normalize(name);
+        return { name, details: district, entries: [], clubPaths: [{ name, path }], type: 'clubs', key, searchKeys: [key] };
+      });
+      matchEntries = [];
+    } catch {
+      failed = true;
+    }
   }
   if (rows) {
-    void lookupLive();
-    void updateSeasonIndex();
+    update();
     const archivedFavoriteYears = new Set(favorites.map(favorite => favorite.season)
       .filter(year => Number.isInteger(year) && year !== currentSeason));
     if (archivedFavoriteYears.size) {

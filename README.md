@@ -36,11 +36,11 @@ Vid kalendersynk körs även `node scripts/sync-match-links.mjs`. Det skapar `di
 Det här repot innehåller källkoden, inte den publicerade sajtens genererade spelardata, matchstatistik eller kalendersnapshots. De filerna lagras inte i Git.
 
 1. Kör `npm ci` och `npm test`.
-2. Vid första start med `npm run dev` eller `npm run build` hämtas sökregistret automatiskt från Swehockey om `dist/index-data.json` saknas. Det kräver Python 3 och nätverk och kan ta flera minuter. Kör `python3 refresh.py` för full uppdatering inklusive matchdata.
+2. Kör vid behov `python3 refresh.py` för lokala matchdata och stöd för befintliga spelarfavoriter. Klubbval och trupper fungerar utan en lokal import.
 3. Kör `npm run dev` och öppna adressen som Vite skriver ut.
 
 Kör `npm run build` efter datagenerering och publicera innehållet i `build/`. Bygget typkontrollerar TypeScript och kopierar aktuella data från `dist/`. Testa produktionsbygget med `npm run preview`, även för offlineanvändning. Webbläsartesterna bygger klienten och använder ett separat testregister.
 
 `python3 refresh_history.py --help` visar hur säsongsdata kan genereras lokalt. Publika kalendersnapshots kan genereras separat med `node scripts/sync-calendars.mjs` enligt avsnittet ovan.
 
-Sökningen filtrerar registret lokalt. Vid en entydig spelar- eller klubbträff i aktuell säsong kontrollerar en skickad sökning även trupper direkt hos Swehockey. Bara sidornas sökvägar används, söktexten skickas inte. Vid nätfel finns de lokala träffarna kvar. På statisk hosting måste indexet ingå i publiceringen av `build/`.
+Sök efter en klubb, välj säsong och öppna klubbkortet. Välj lag och serie och sedan en spelare ur Swehockeys trupp. Statistik och spelschema gäller den valda truppen. Spelade matcher kontrolleras mot laguppställningar. Spelare med samma namn i samma trupp kan inte väljas när de saknar en entydig identifierare.
