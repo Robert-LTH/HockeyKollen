@@ -1,15 +1,13 @@
 import { test, expect } from 'playwright/test';
 
-test('search filters, favorites and palette survive the relevant interactions', async ({ page }) => {
+test('club search, favorites and palette survive the relevant interactions', async ({ page }) => {
   await page.goto('/?player=Robin');
+  await page.locator('#query').fill('Jonstorp');
   const results = page.locator('#results');
-  await expect(page.locator('[data-filter=players]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(results).toContainText('Test, Robin');
-  const favorite = results.getByRole('button', { name: 'Favorit · Test, Robin' });
+  const favorite = results.getByRole('button', { name: 'Favorit · Jonstorps IF IshF' });
   await favorite.click();
   await expect(favorite).toHaveAttribute('aria-pressed', 'true');
   await page.locator('#query').fill('Jonstorp');
-  await page.locator('[data-filter=clubs]').click();
   await expect(results.locator('li')).toHaveCount(1);
   await expect(results).toContainText('Klubb');
   await page.locator('#settings-menu > summary').click();
@@ -21,6 +19,7 @@ test('search filters, favorites and palette survive the relevant interactions', 
   await page.locator('#favorite-results .favorite-toggle').press('Enter');
   await expect(page.locator('#favorites')).toBeHidden();
   await expect(page.locator('#query')).toBeFocused();
+  await page.locator('#query').fill('Jonstorp');
   await expect(favorite).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -31,7 +30,51 @@ test('paging puts focus on the first additional result', async ({ page }) => {
   } }));
   await page.goto('/');
   await page.locator('#query').fill('Exempel');
+  await expect(page.locator('#more')).toBeVisible();
   await page.locator('#more').press('Enter');
   await expect(page.locator('#results summary').nth(30)).toBeFocused();
   await expect(page.locator('#more')).toBeHidden();
+});
+
+test('select a club, season, team and player without a national player index', async ({ page }) => {
+  await page.route('**/index-data.json', route => route.fulfill({ status: 404 }));
+  await page.addInitScript(() => {
+    const original = window.fetch.bind(window);
+    const club = '/District/Test/Example/ScheduleAndResults/Overview/123';
+    const pages = {
+      '/': '<a href="/District/Test">Test</a>',
+      '/District/Test': '<select><option value="' + club + '">Example HC</option></select>',
+      [club]: '<h1>Example HC</h1>',
+      '/Teams/Info/TeamRoster/123': '<h1>Grupp A</h1><a id="AAA"></a><table class="tblBorderNoPad">' +
+        '<tr><th class="tdTitle">Example HC</th></tr><tr><td>1</td><td><strong>Test, Robin</strong></td><td></td><td>F</td></tr></table>',
+      '/Teams/Info/PlayersByTeam/123': '<a id="AAA"></a><table class="tblBorderNoPad"><tr><td><table class="tblContent">' +
+        '<tr><th>Name</th><th>GP</th><th>G</th></tr><tr><td>Test, Robin</td><td>2</td><td>3</td></tr></table></td></tr></table>',
+      '/Game/LineUps/500': '<table id="groupStandingResultContent"><tr><th class="tdSubTitle"><h3>Example HC</h3></th></tr>' +
+        '<tr><td><div class="lineUpPlayer">Robin Test</div></td></tr></table>',
+      '/ScheduleAndResults/Schedule/123': '<table id="groupStandingResultContent"><tr><td>' +
+        '<span class="dateLink">2026-12-10 12:00</span></td><td>Example HC - Other HC</td>' +
+        '<td><a href="/Game/Events/500">2 - 1</a></td><td>Ishallen</td></tr></table>',
+    };
+    window.fetch = (input, options) => {
+      const url = new URL(String(input), location.href);
+      return url.hostname === 'stats.swehockey.se'
+        ? Promise.resolve(new Response(pages[url.pathname] ?? '', { status: pages[url.pathname] ? 200 : 404 }))
+        : original(input, options);
+    };
+  });
+  await page.clock.setFixedTime(new Date('2026-12-17T12:00:00Z'));
+  await page.goto('/?player=Robin');
+  const input = page.getByRole('searchbox', { name: 'Klubb' });
+  await input.fill('Robin');
+  await expect(page.locator('#status')).toContainText('Inga träffar');
+  await page.getByLabel('Säsong', { exact: true }).selectOption('2026');
+  await input.fill('Example');
+  await page.locator('#results summary').click();
+  await page.getByLabel('Lag och serie').selectOption({ label: 'Example HC · Grupp A' });
+  await page.getByLabel('Spelare i truppen').selectOption({ label: 'Robin Test' });
+  await expect(page.getByRole('heading', { name: 'Spelarstatistik', exact: true })).toBeVisible();
+  await expect(page.getByText('Rapporterad statistik från 1 serie eller grupp')).toBeVisible();
+  const played = page.locator('.recent-panel');
+  await played.locator('summary').first().click();
+  await expect(played.getByText('Other HC', { exact: true })).toBeVisible();
 });

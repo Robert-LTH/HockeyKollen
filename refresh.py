@@ -218,7 +218,7 @@ def refresh_schedules(players):
     print(f'{sum(map(len, schedules.values()))} games in {len(schedules)} schedules')
 
 
-def main():
+def main(*, index_only=False):
     home = fetch('/')
     clubs, logos = read_districts(home)
     series = set(re.findall(r'href="/ScheduleAndResults/(?:Overview|Live)/(\d+)"', home))
@@ -234,10 +234,11 @@ def main():
         player_id = identities.setdefault((name.casefold(), identity), len(identities) + 1)
         public_players.append((name, club, league, position, path, player_id))
 
-    write_json(OUTPUT.parent / 'club-logos.json', logos)
-    refresh_schedules(public_players)
-    refresh_standings(public_players)
-    refresh_player_stats(public_players)
+    if not index_only:
+        write_json(OUTPUT.parent / 'club-logos.json', logos)
+        refresh_schedules(public_players)
+        refresh_standings(public_players)
+        refresh_player_stats(public_players)
     write_json(OUTPUT, {'updated': datetime.date.today().isoformat(), 'clubs': clubs, 'players': public_players})
     print(f'{len(clubs)} clubs, {len(players)} roster entries, {len(series)} series pages checked')
 

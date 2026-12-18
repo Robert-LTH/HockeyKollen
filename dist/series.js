@@ -1264,7 +1264,7 @@ function livePlayerMatches(panel, entries, loadCalendar) {
   return update;
 }
 
-export function recentPlayerMatches(name, entries) {
+export function recentPlayerMatches(name, entries, { season, includeFriendlies = true } = {}) {
   const panel = element('details', '', 'series-panel recent-panel');
   const status = element('p', 'Kontrollerar spelarens laguppställningar…');
   status.setAttribute('role', 'status');
@@ -1281,6 +1281,7 @@ export function recentPlayerMatches(name, entries) {
   const legend = element('ul', '', 'calendar-legend calendar-series-legend');
   legend.setAttribute('aria-label', 'Serier i spelade matcher');
   legend.hidden = true;
+  friendlyLabel.hidden = !includeFriendlies;
   panel.append(element('summary', 'Spelade matcher', 'series-heading'), filterLabel, friendlyLabel, status, legend, games.list, games.navigation);
   teamFilter.addEventListener('input', () => {
     if (candidates) void show();
@@ -1292,7 +1293,7 @@ export function recentPlayerMatches(name, entries) {
   async function load() {
     const candidates = new Map();
     const series = seriesForEntries(entries);
-    const friendly = await discoverFriendlySeries(entries);
+    const friendly = includeFriendlies ? await discoverFriendlySeries(entries) : { series: [], incomplete: false };
     incompleteSchedule = friendly.incomplete;
     for (const [id, group] of friendly.series) {
       if (!series.has(id)) series.set(id, group);
@@ -1307,7 +1308,8 @@ export function recentPlayerMatches(name, entries) {
         rows = await getGames(id).catch(() => []);
       }
       for (const game of rows) {
-        const [, pairing, score, , path, details] = game;
+        const [date, pairing, score, , path, details] = game;
+        if (season !== undefined && seasonStart(date) !== season) continue;
         if (details?.live || !/^\d+\s*-\s*\d+/.test(score)) continue;
         const clubs = pairing.split(' - ', 2).filter(team => teams.has(team));
         if (!clubs.length) continue;

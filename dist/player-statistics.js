@@ -47,9 +47,9 @@ function loadHistoricalSeries(id) {
   return historicalCache.get(id);
 }
 
-async function historicalRecord(id, team, name) {
+async function historicalRecord(id, anchorId, team, name) {
   const page = await loadHistoricalSeries(id);
-  const anchor = page.getElementById(team);
+  const anchor = page.getElementById(anchorId) ?? page.getElementById(team);
   const container = anchor?.nextElementSibling;
   if (!container?.matches('table.tblBorderNoPad')) return undefined;
   const record = {};
@@ -204,7 +204,7 @@ export function playerStatisticsPanel(message) {
   return panel;
 }
 
-export function playerStatistics(player, rosters, { historical = false } = {}) {
+export function playerStatistics(player, rosters, { historical = false, live = false } = {}) {
   const panel = playerStatisticsPanel('Laddar spelarstatistik…');
   const status = panel.querySelector('[role="status"]');
 
@@ -215,8 +215,8 @@ export function playerStatistics(player, rosters, { historical = false } = {}) {
     const matching = teammates.filter(person => person.name === player.name);
     let values;
     if (matching.length === 1 && id) {
-      if (historical) {
-        values = await historicalRecord(id, entry.team, player.name);
+      if (historical || live) {
+        values = await historicalRecord(id, entry.path.split('#')[1], entry.team, player.name);
       } else {
         const teams = await loadSeries(id);
         const team = Object.hasOwn(teams, entry.team) ? teams[entry.team] : {};

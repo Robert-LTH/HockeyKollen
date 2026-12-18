@@ -4,19 +4,16 @@ import { Results, type Card, type List } from './Results'
 import { createRoot } from 'react-dom/client'
 import { palette, palettes, mode, setTheme } from './theme'
 
-const filters = [['all', 'Alla'], ['players', 'Spelare'], ['clubs', 'Klubbar']] as const
-type Filter = typeof filters[number][0]
 interface SearchActions {
   connect(callbacks: {
     favorites(cards: Card[]): void
     results(cards: Card[], message: string, more?: boolean): void
     error(message: string): void
     saved(id: string, saved: boolean): void
-  }): Filter
+  }): void
   showMore(): void
   search(submit: boolean): void
   changeSeason(): void
-  selectFilter(filter: Filter): void
 }
 
 function SearchPanel() {
@@ -25,13 +22,12 @@ function SearchPanel() {
   const [results, setResults] = useState<List>({ revision: 0, cards: [] })
   const [favorites, setFavorites] = useState<List>({ revision: 0, cards: [] })
   const [actions, setActions] = useState<SearchActions>()
-  const [filter, setFilter] = useState<Filter>('all')
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     // The existing feature modules initialize once the controls are mounted.
     const url = new URL('search.js', document.baseURI).href
     import(/* @vite-ignore */ url).then((api: SearchActions) => {
-      setFilter(api.connect({
+      api.connect({
         favorites: cards => setFavorites(list => ({ revision: list.revision + 1, cards })),
         results: (cards, message, more = false) => {
           setResults(list => ({ revision: list.revision + 1, cards }))
@@ -42,7 +38,7 @@ function SearchPanel() {
         saved: (id, saved) => setResults(list => ({
           ...list, cards: list.cards.map(card => card.id === id ? { ...card, saved } : card)
         }))
-      }))
+      })
       setActions(api)
     }).catch(() => setFailed(true))
   }, [])
@@ -54,9 +50,9 @@ function SearchPanel() {
           event.preventDefault()
           actions?.search(true)
         }}>
-          <label htmlFor="query">Spelare, klubb, lag eller serie</label>
+          <label htmlFor="query">Klubb</label>
           <div className="field">
-            <input id="query" disabled={!actions} onInput={() => actions?.search(false)} type="search" autoComplete="off" spellCheck={false} placeholder="Skriv ett namn" />
+            <input id="query" disabled={!actions} onInput={() => actions?.search(false)} type="search" autoComplete="off" spellCheck={false} placeholder="Skriv ett klubbnamn" />
             <button className="submit" type="submit">Sök</button>
           </div>
           <div className="search-season">
@@ -64,15 +60,6 @@ function SearchPanel() {
             <select id="match-season" name="season" disabled={!actions} onChange={() => actions?.changeSeason()}></select>
           </div>
         </form>
-        <div className="filters" role="group" aria-label="Visa resultat för">
-          {filters.map(([id, label]) => (
-            <button key={id} type="button" data-filter={id} aria-pressed={filter === id}
-              disabled={!actions} onClick={() => {
-                setFilter(id)
-                actions?.selectFilter(id)
-              }}>{label}</button>
-          ))}
-        </div>
       </section>
       <section className="output" id="favorites" aria-labelledby="favorites-heading" hidden={!favorites.cards.length}>
         <h2 id="favorites-heading">Favoriter</h2>
@@ -194,7 +181,7 @@ function App() {
       <section className="hero">
         <div className="wrap intro">
           <div>
-            <h1>Hitta spelare, klubbar<br />och matcher<span>.</span></h1>
+            <h1>Hitta klubbar, spelare<br />och matcher<span>.</span></h1>
             <p className="subtitle">Spelartrupper, matcher och tabeller i svensk ishockey.</p>
           </div>
           <div className="rink-art" aria-hidden="true">
