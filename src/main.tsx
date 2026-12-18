@@ -100,7 +100,7 @@ function Settings() {
       }} className="settings-menu" id="settings-menu">
       <summary ref={summary} aria-label="Inställningar" title="Inställningar"><span className="settings-icon" aria-hidden="true"></span></summary>
       <div className="settings-panel">
-        <div><button className="submit app-refresh" id="app-refresh" type="button">Ladda om appen</button> <small>Version 79</small></div>
+        <div><button className="submit app-refresh" id="app-refresh" type="button">Ladda om appen</button> <small>Version {import.meta.env.VITE_APP_VERSION || '82'}</small></div>
         <div><button className="submit" id="open-changelog" onClick={() => {
           menu.current!.open = false
           dialog.current?.showModal()
