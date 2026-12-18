@@ -7,6 +7,8 @@ const updates = new Map();
 const maxAge = 30 * 60000;
 let database;
 let registry;
+let storageRetryAt = 0;
+const discoveredKey = "hockeykollen.public-calendar-addresses.v1";
 const selectedTeams = new Map();
 
 export function openStorage() {
@@ -26,12 +28,18 @@ export function openStorage() {
 }
 
 // A suspended home-screen app can leave a storage request pending indefinitely.
-async function boundedRead(request) {
+async function boundedRead(task) {
+  // Avoid waiting 1.5 seconds for every subsequent IndexedDB operation
+  // when a suspended WebKit storage request has already timed out.
+  if (Date.now() < storageRetryAt) throw new Error('Kalenderlagringen svarar inte.');
   let timer;
   try {
-    return await Promise.race([request, new Promise((_, reject) => {
+    return await Promise.race([Promise.resolve().then(task), new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('Kalenderlagringen svarar inte.')), 1500);
     })]);
+  } catch (error) {
+    storageRetryAt = Date.now() + 15000;
+    throw error;
   } finally { clearTimeout(timer); }
 }
 
@@ -46,10 +54,33 @@ async function transaction(mode, action) {
 }
 
 const put = record => transaction('readwrite', store => store.put(record));
-const records = id => boundedRead(transaction('readonly', store => store.index('teamId').getAll(id)));
+const records = id => boundedRead(() => transaction('readonly', store => store.index('teamId').getAll(id)));
+
+function cachedAddresses() {
+  try {
+    const data = JSON.parse(localStorage.getItem(discoveredKey));
+    return Array.isArray(data) ? data.filter(item => item.discovered && item.provider === 'laget-se'
+      && /^https:\/\/cal\.laget\.se\/[a-z0-9_-]+\.ics$/i.test(item.url)) : [];
+  } catch { return []; }
+}
+
+function cacheAddress(record) {
+  // Only persist the validated public address, never event contents or private URLs.
+  const address = { id: record.id, teamId: record.teamId, clubId: record.clubId, name: record.name,
+    provider: record.provider, url: record.url, builtIn: true, discovered: true, disabled: !!record.disabled, events: [] };
+  try { localStorage.setItem(discoveredKey, JSON.stringify([...cachedAddresses().filter(item => item.id !== record.id), address])); }
+  catch { /* IndexedDB or the in-memory fallback may still be available. */ }
+}
 
 export async function removeCalendar(record) {
   await updates.get(record.id);
+  if (record.discovered) {
+    const disabled = { ...record, disabled: true, events: [] };
+    cacheAddress(disabled);
+    temporary.set(record.id, { ...disabled, transient: true });
+    await boundedRead(() => put(disabled)).catch(() => {});
+    return;
+  }
   return transaction('readwrite', store => record.builtIn
     ? store.put({ ...record, disabled: true, events: [] }) : store.delete(record.id));
 }
@@ -88,8 +119,10 @@ export async function calendarTeams(entries) {
 }
 
 export async function teamCalendars(team) {
-  try { return mergeCalendars(team, [...temporary.values()].filter(item => item.teamId === team.id).concat(await records(team.id))); }
-  catch { return mergeCalendars(team, [...temporary.values()].filter(item => item.teamId === team.id), true); }
+  const addresses = cachedAddresses().filter(item => item.teamId === team.id);
+  const local = [...temporary.values()].filter(item => item.teamId === team.id);
+  try { return mergeCalendars(team, [...addresses, ...await records(team.id), ...local]); }
+  catch { return mergeCalendars(team, [...addresses.map(item => ({ ...item, transient: true })), ...local], true); }
 }
 
 const discovery = new Map();
@@ -102,7 +135,8 @@ export async function chooseDiscoveredCalendar(team, candidate) {
     ...candidate, id: team.id + ':discovered:' + candidate.url, teamId: team.id,
     clubId: team.clubId, builtIn: true, discovered: true, events: []
   };
-  try { await boundedRead(put(record)); }
+  cacheAddress(record);
+  try { await boundedRead(() => put(record)); }
   catch { const transient = { ...record, transient: true }; temporary.set(record.id, transient); return transient; }
   return record;
 }
@@ -110,7 +144,7 @@ export async function chooseDiscoveredCalendar(team, candidate) {
 export function prepareTeamCalendar(team) {
   if (!discovery.has(team.id)) {
     const task = (async () => {
-      if ((await teamCalendars(team)).length) return { candidates: [] };
+      if (cachedAddresses().some(record => record.teamId === team.id) || (await teamCalendars(team)).length) return { candidates: [] };
       const entry = team.entries[0];
       if (!entry) return { candidates: [] };
       const result = await discoverTeam(entry);
@@ -245,10 +279,20 @@ export function syncCalendar(record, force = false) {
   }
   if (!updates.has(record.id)) {
     const request = (async () => {
-      const current = record.transient ? temporary.get(record.id)
-        : await boundedRead(transaction('readonly', store => store.get(record.id)));
+      let current;
+      try {
+        current = record.transient ? temporary.get(record.id)
+          : await boundedRead(() => transaction('readonly', store => store.get(record.id)));
+      } catch (error) {
+        if (!record.builtIn) throw error;
+        record = { ...record, transient: true };
+        current = temporary.get(record.id);
+      }
       if (current?.disabled) return current;
-      if (current) record = { ...current, url: record.url };
+      if (current) {
+        record = { ...current, url: record.url };
+        if (!force && Date.now() - Date.parse(record.attemptedAt) < (record.failed || record.fallback ? 60000 : maxAge)) return record;
+      }
       const attemptedAt = new Date().toISOString();
       let next;
       try {
@@ -257,7 +301,7 @@ export function syncCalendar(record, force = false) {
         next = { ...record, attemptedAt, failed: true };
       }
       if (record.transient) temporary.set(record.id, next);
-      else if (record.builtIn) await boundedRead(put(next)).catch(() => {});
+      else if (record.builtIn) await boundedRead(() => put(next)).catch(() => temporary.set(record.id, { ...next, transient: true }));
       else await put(next);
       return next;
     })().finally(() => updates.delete(record.id));
@@ -272,6 +316,13 @@ export async function addCalendar(team, value, website) {
   const record = existing ?? {
     id: crypto.randomUUID(), teamId: team.id, clubId: team.clubId, events: [], ...subscription
   };
+  if (record.disabled && record.discovered) {
+    const enabled = { ...record, disabled: false };
+    cacheAddress(enabled);
+    temporary.set(record.id, { ...enabled, transient: true });
+    await boundedRead(() => put(enabled)).catch(() => {});
+    return syncCalendar({ ...enabled, transient: true }, true);
+  }
   if (record.disabled) await put({ ...record, disabled: false });
   return syncCalendar({ ...record, disabled: false }, true);
 }
