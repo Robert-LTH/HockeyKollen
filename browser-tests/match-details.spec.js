@@ -136,19 +136,24 @@ test('Pages player statistics find live match events without generated per-serie
 
 
 test('postponed match is labeled and has no TV, map or fullscreen link', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T12:00:00Z'));
   await page.goto('/?test');
   const phase = await page.evaluate(async () => {
     const { gameRow } = await import('/series.js');
-    const { matchPhase } = await import('/match-calendar.js');
-    const pending = ['2026-12-19 18:00', 'AAA - BBB', 'Postponed', 'Ishallen', ''];
+    const { matchPhase, matchCalendar } = await import('/match-calendar.js');
+    const pending = ['2026-12-19 18:00', 'AAA - BBB Postponed', 'Postponed', 'Ishallen', ''];
     const normal = ['2027-01-09 18:00', 'AAA - BBB', '', 'Ishallen', ''];
-    document.body.replaceChildren(gameRow(pending, '', '99999', { archive: true }), gameRow(normal, '', '99999', { archive: true }));
+    const calendar = matchCalendar({ onPick: () => {} });
+    document.body.replaceChildren(calendar.panel, gameRow(pending, '', '99999', { archive: true }), gameRow(normal, '', '99999', { archive: true }));
+    calendar.setRows([pending, normal]);
     return matchPhase(pending);
   });
   expect(phase).toBe('postponed');
   const cards = page.locator('.match-card');
   await cards.first().locator('summary').click();
   await expect(cards.first().locator('.match-score')).toHaveText('Uppskjuten');
+  await expect(cards.first().locator('.match-teams')).not.toContainText('Postponed');
+  await expect(page.locator('[data-day="2026-12-19"] [data-phase="postponed"]')).toHaveCSS('background-color', 'rgb(244, 163, 64)');
   await expect(cards.first().locator('summary time')).toHaveCSS('text-decoration-line', 'line-through');
   await expect(cards.last().locator('summary time')).toHaveCSS('text-decoration-line', 'none');
   await expect(cards.first().locator('a[aria-label*="Svensk Hockey TV"]')).toHaveCount(0);

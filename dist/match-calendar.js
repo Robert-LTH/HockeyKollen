@@ -12,8 +12,8 @@ export function formatMatchPeriod(period) {
   return period.length === 7 ? monthName.format(new Date(period + '-01')) : period;
 }
 
-export function isPostponed([, , score, , , metadata]) {
-  return !!metadata?.postponed || /\b(?:postponed|uppskjuten|uppskjutet)\b/i.test(score ?? '');
+export function isPostponed([, teams, score, , , metadata]) {
+  return !!metadata?.postponed || /\b(?:postponed|uppskjuten|uppskjutet)\b/i.test(score ?? '') || /\bpostponed\b/i.test(teams ?? '');
 }
 
 export function matchPhase(game, now = stockholmTime(new Date())) {
@@ -155,7 +155,7 @@ export function matchCalendar({ onPick }) {
       if (firstMonth && !selected && (!navigated || month < firstMonth || month > lastMonth)) {
         const current = today.slice(0, 7);
         const activeThisMonth = dates.some(day => day.startsWith(current)
-          && (counts.get(day).upcoming || counts.get(day).live || counts.get(day).other || counts.get(day).activity || counts.get(day).cancelled));
+          && (counts.get(day).upcoming || counts.get(day).live || counts.get(day).other || counts.get(day).activity || counts.get(day).cancelled || counts.get(day).postponed));
         const upcoming = !activeThisMonth && dates.find(day =>
           day.slice(0, 7) > current && (counts.get(day).upcoming || counts.get(day).activity));
         month = upcoming ? upcoming.slice(0, 7)

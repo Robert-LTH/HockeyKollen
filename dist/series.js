@@ -261,7 +261,8 @@ export function gameRow(game, note, seriesId, options = {}) {
   const { eventUrl, calendarVenue, archive = false, leagues = [], sourceLabel,
     fullscreen = false, end, side, calendarOnly, allDay, eventLabel } = options;
   let sources = options.sources ?? [];
-  const [date, teams, , venue, path, details] = game;
+  const [date, rawTeams, , venue, path, details] = game;
+  const teams = isPostponed(game) ? rawTeams.replace(/\bpostponed\b/gi, '').replace(/\s+/g, ' ').trim() : rawTeams;
   const key = `${seriesId ?? ''}|${matchKey(game)}`;
   const row = element('li', '', 'game-row');
   const labels = [...new Set(leagues)].filter(Boolean).sort((a, b) => a.localeCompare(b, 'sv'));
