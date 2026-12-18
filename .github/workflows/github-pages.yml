@@ -24,6 +24,7 @@ jobs:
     permissions:
       contents: read
       pages: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -52,7 +53,14 @@ jobs:
       - name: Generate the public search index
         run: python3 ensure_index.py
 
+      - name: Reuse fresh calendar address artifact
+        id: calendar-artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -m swehockey.calendar_artifact
+
       - name: Restore public calendar address metadata
+        if: steps.calendar-artifact.outputs.reused != 'true'
         uses: actions/cache/restore@v4
         with:
           path: .cache/calendar-discovery.json
@@ -60,9 +68,11 @@ jobs:
           restore-keys: calendar-discovery-v1-
 
       - name: Discover public team calendar addresses
+        if: steps.calendar-artifact.outputs.reused != 'true'
         run: python3 -m swehockey.calendar_index
 
       - name: Save public calendar address metadata
+        if: steps.calendar-artifact.outputs.reused != 'true'
         uses: actions/cache/save@v4
         with:
           path: .cache/calendar-discovery.json
@@ -72,6 +82,15 @@ jobs:
         run: npm run build
         env:
           VITE_APP_VERSION: pages-${{ github.run_number }}
+
+      - name: Upload calendar address inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-calendar-address-index
+          path: dist/data/calendar-discovery.json
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v4

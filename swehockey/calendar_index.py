@@ -1,5 +1,6 @@
 """Public provider/address inventory. No calendar activity contents are fetched."""
 import concurrent.futures
+import datetime as dt
 import html
 import ipaddress
 import json
@@ -8,6 +9,7 @@ import socket
 import time
 import unicodedata
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from urllib.error import HTTPError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -284,6 +286,9 @@ def main():
     except (OSError, ValueError):
         cache = {}
     result, cache = run(index, cache)
+    now = dt.datetime.now(dt.timezone.utc)
+    local = now.astimezone(ZoneInfo('Europe/Stockholm'))
+    result.update(generatedAt=now.isoformat(), season=local.year if local.month >= 7 else local.year - 1)
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     write_json(CACHE, cache)
     write_json(DEST, result)
