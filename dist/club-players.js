@@ -49,18 +49,21 @@ async function clubTeams(club, year, current) {
     (await historicalSeries(id, seasonLabel(year, '-'))).map(([group]) => group)) : { values: ids, failed: false };
   const names = team => normalize(team).replace(/ [a-z0-9]$/, '');
   const teams = await collect([...new Set(groups.values)], async id => {
-    const path = '/Teams/Info/TeamRoster/' + id;
-    const doc = await page(path);
-    if (!doc.querySelector('h1')) throw new Error('Swehockey svarade utan truppsida');
-    return [...doc.querySelectorAll('a[id] + table.tblBorderNoPad')].flatMap(table => {
-      const team = label(table.querySelector('th.tdTitle'));
-      if (names(team) !== names(club.name)) return [];
-      const players = [...table.querySelectorAll('td:nth-child(2) > strong')].map(cell =>
-        ({ name: label(cell).replace(/^(.+?), (.+)$/, '$2 $1'), position: label(cell.parentElement.nextElementSibling?.nextElementSibling) }));
-      return [{ entry: { team, league: label(doc.querySelector('h1')), path: path + '#' + table.previousElementSibling.id }, players }];
-    });
+    return (await readTeams(id)).filter(({ entry }) => names(entry.team) === names(club.name));
   });
   return { values: teams.values, failed: groups.failed || teams.failed };
+}
+
+async function readTeams(id) {
+  const path = '/Teams/Info/TeamRoster/' + id;
+  const doc = await page(path);
+  if (!doc.querySelector('h1')) throw new Error('Swehockey svarade utan truppsida');
+  return [...doc.querySelectorAll('a[id] + table.tblBorderNoPad')].flatMap(table => {
+    const team = label(table.querySelector('th.tdTitle'));
+    const players = [...table.querySelectorAll('td:nth-child(2) > strong')].map(cell =>
+      ({ name: label(cell).replace(/^(.+?), (.+)$/, '$2 $1'), position: label(cell.parentElement.nextElementSibling?.nextElementSibling) }));
+    return [{ entry: { team, league: label(doc.querySelector('h1')), path: path + '#' + table.previousElementSibling.id }, players }];
+  });
 }
 
 function select(label, panel) {
@@ -72,7 +75,7 @@ function select(label, panel) {
   return input;
 }
 
-export function mountClubPlayers(club, year, current) {
+export function mountClubPlayers(club, year, current, favorite) {
   const panel = document.createElement('section');
   const status = document.createElement('p');
   status.setAttribute('role', 'status');
@@ -106,19 +109,43 @@ export function mountClubPlayers(club, year, current) {
       result.replaceChildren();
       if (!player.value || team.value === '') return;
       const { entry, players } = values[team.value];
-      const selected = { name: player.value, entries: [entry] };
-      const rosters = new Map([[entry.path, new Map(players.map((person, i) => [i, person]))]]);
-      const stats = playerStatistics(selected, rosters, { historical: year !== current, live: true });
-      const matches = document.createElement('section');
-      const scheduleStatus = document.createElement('p');
-      scheduleStatus.setAttribute('role', 'status');
-      matches.append(scheduleStatus);
-      result.append(stats.total, recentPlayerMatches(selected.name, [entry], { season: year, includeFriendlies: false }), matches, seriesList([entry], rosters, stats.forGroup));
-      if (year === current) result.append(teamMatchCalendar([entry], { player: true, playerName: selected.name }));
-      const search = setupMatchResults(matches, { showCalendar: true });
-      void search(year, { entries: [], teams: new Set(), leagueIds: new Set(), playerEntries: [entry] }, true);
+      result.append(favorite({ name: player.value, entry, year }), playerPanel(player.value, entry, players, year, current));
     });
     updateTeam();
   }).catch(() => { status.textContent = 'Lagen kunde inte hämtas från Swehockey. Ladda om sidan och försök igen.'; });
+  return panel;
+}
+
+function playerPanel(name, entry, players, year, current) {
+  const result = document.createElement('section');
+  const selected = { name, entries: [entry] };
+  const rosters = new Map([[entry.path, new Map(players.map((person, i) => [i, person]))]]);
+  const stats = playerStatistics(selected, rosters, { historical: year !== current, live: true });
+  const matches = document.createElement('section');
+  const scheduleStatus = document.createElement('p');
+  scheduleStatus.setAttribute('role', 'status');
+  matches.append(scheduleStatus);
+  result.append(stats.total, recentPlayerMatches(selected.name, [entry], { season: year, includeFriendlies: false }), matches, seriesList([entry], rosters, stats.forGroup));
+  if (year === current) result.append(teamMatchCalendar([entry], { player: true, playerName: selected.name }));
+  const search = setupMatchResults(matches, { showCalendar: true });
+  void search(year, { entries: [], teams: new Set(), leagueIds: new Set(), playerEntries: [entry] }, true);
+  return result;
+}
+
+export function mountSavedPlayer({ name, entry, year }, current) {
+  const panel = document.createElement('section');
+  panel.setAttribute('role', 'status');
+  panel.textContent = 'Hämtar spelarens trupp…';
+  const id = entry.path.match(/^\/Teams\/Info\/TeamRoster\/(\d+)#[^#]+$/)?.[1];
+  if (!id) { panel.textContent = 'Ogiltig trupp.'; return panel; }
+  void readTeams(id).then(teams => {
+    const roster = teams.find(team => team.entry.path === entry.path && team.entry.team === entry.team);
+    if (!roster || roster.players.filter(player => player.name === name).length !== 1) {
+      panel.textContent = 'Spelaren kunde inte identifieras i den sparade truppen.';
+      return;
+    }
+    if (!panel.isConnected) return;
+    panel.replaceWith(playerPanel(name, roster.entry, roster.players, year, current));
+  }).catch(() => { panel.textContent = 'Truppen kunde inte hämtas från Swehockey.'; });
   return panel;
 }
