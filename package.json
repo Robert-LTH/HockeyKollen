@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "test:browser": "npm run build && playwright test",
+    "test:browser": "tsc && vite build && playwright test",
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview"
