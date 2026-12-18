@@ -60,3 +60,20 @@ Gör detta en gång i GitHub:
 3. När arbetsflödet ligger på `main`: öppna Actions → Publish HockeyKollen to GitHub Pages → Run workflow → main om du behöver starta publiceringen manuellt, exempelvis om Pages aktiverades efter merge.
 
 Standardadressen är [robert-lth.github.io/HockeyKollen/](https://robert-lth.github.io/HockeyKollen/). Versionsmärkningen i Pages är `pages-<körningsnummer>` och är oberoende av Sites versionsnummer. Klientens relativa länkar, manifest och service worker testas även under repots undermapp. Favoriter, lokala kalenderkopplingar och offlinecache är knutna till webbplatsens ursprung; data från den befintliga Sites-adressen överförs inte automatiskt.
+
+
+## Automatisk identifiering av lagkalender
+
+När en spelare väljs, eller när en sparad aktuell spelarfavorit öppnas igen, försöker appen hitta lagets publika kalenderadress i bakgrunden. Den använder lagets aktuella Swehockey-trupp, exakt lagkontakt och klubbens egen webbplats. För Laget.se identifieras klubbens offentliga lagmeny och en entydigt matchande åldersgrupp. Kalenderadressen kontrolleras med HEAD, sparas lokalt för truppen och aktiviteter hämtas först när kalendern behöver visas. Inga förhandssynkade kalendrar eller förvalda klubbnamn behövs.
+
+När flera lag matchar, eller när klubbens webbplats/leverantör inte kan läsas i webbläsaren, visas kalenderinställningarna så att användaren kan välja ur tillgängliga publika lag, ange lagets kalenderadress eller importera ICS. Manuellt valda och avstängda kalendrar behålls. Laget.se:s publika menydatastruktur är inte ett dokumenterat stabilt API; om leverantören ändrar formatet faller appen tillbaka på manuellt val. Befintliga kalenderkällor och offlinefunktioner fungerar som tidigare.
+
+
+Svenskalag.se:s manuella kalenderadapter finns kvar. Publika klubbsidor, lagkalendrar och ICS-svar kan sakna CORS-behörighet för Hockeykollen i webbläsaren; detta konstaterades för bland annat Luleå Hockey. En direkt länk som publicerats i förbundets lagkontakt eller på klubbens egen läsbara webbplats visas som hjälp för manuellt val. Om hämtningen blockeras öppnar användaren lagets kalender, väljer Prenumerera, hämtar ICS-filen och importerar den. En automatisk livekalender från en sådan källa kräver att leverantören tillåter det eller att en separat godkänd serverlösning används; ingen proxy införs här.
+
+
+### Kalenderadressregister vid GitHub Pages-bygge
+
+Efter generering av det offentliga sökregistret kör Pages arbetsflöde `python3 -m swehockey.calendar_index`. Det går igenom alla identifierbara aktuella trupper, grupperar dem per klubb och återanvänder klubbens officiella kontakt- och leverantörsinformation. Laget.se:s publicerade lagmeny och Svenskalag.se-klubbens publicerade laglänkar stöds för kalenderadressidentifiering. Andra igenkända leverantörer visas som länkhjälp när de uttryckligen kan beläggas. Kalenderadresser bekräftas via HEAD; inga kalenderaktiviteter hämtas till registret.
+
+Resultatet `dist/data/calendar-discovery.json` innehåller enbart offentliga tjänst-, lag- och kalenderadressuppgifter, verifieringsstatus och täckning (hittad, tvetydig, otillgänglig eller uppskjuten). Det ingår i bygget men lagras inte i Git. Högst sex klubbar behandlas parallellt och arbetet har en tidsbudget på åtta minuter. En cache med sju dagars giltighet (ett dygn när inga kandidater hittats) gör arbetet stegvis över byggena; ej kontrollerade klubbar prioriteras nästa gång. Misslyckad eller osäker identifiering ersätter inte manuella kopplingar. Om registret saknas, används den dynamiska upptäckten och manuellt val som tidigare. Svenskalag.se:s CORS-begränsning påverkar fortfarande livehämtning i klienten, även när adressen identifierats under bygget.

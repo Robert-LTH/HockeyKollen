@@ -3,6 +3,7 @@ const shellFiles = [
   "./calendar-refresh.js",
   "./calendar.js",
   "./calendar/categories.js",
+  "./calendar/discovery.js",
   "./calendar/manager.js",
   "./calendar/match-merge.js",
   "./calendar/parser.js",

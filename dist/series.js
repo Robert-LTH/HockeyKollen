@@ -1071,7 +1071,8 @@ export function teamMatchCalendar(entries, { livePanel, player, playerName, club
     updateLive?.(items);
     activeTypes = types;
     show();
-  });
+  }, !!player);
+  if (player) void settings.prepare().catch(() => {});
   const updateLive = livePanel && livePlayerMatches(livePanel, entries, () => settings.refresh(refreshAll));
   panel.append(title, progress, settings.panel, calendar.panel, filterLabel, clearDay, status, games.list, games.navigation);
 

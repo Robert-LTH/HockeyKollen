@@ -1,3 +1,4 @@
+import { discoverTeam, unambiguousCandidate, validateAddress } from './discovery.js';
 import { matchingGame } from './match-merge.js';
 import { calendarLink, lagetEventUrl, localStart, matchCalendarNote, parseCalendar } from './parser.js';
 import { maxBytes, providers, requestOptions, resolveSubscription } from './providers.js';
@@ -87,8 +88,49 @@ export async function calendarTeams(entries) {
 }
 
 export async function teamCalendars(team) {
-  try { return mergeCalendars(team, await records(team.id)); }
+  try { return mergeCalendars(team, [...temporary.values()].filter(item => item.teamId === team.id).concat(await records(team.id))); }
   catch { return mergeCalendars(team, [...temporary.values()].filter(item => item.teamId === team.id), true); }
+}
+
+const discovery = new Map();
+
+export async function chooseDiscoveredCalendar(team, candidate) {
+  await validateAddress(candidate);
+  const existing = (await teamCalendars(team)).find(record => record.url === candidate.url);
+  if (existing) return existing;
+  const record = {
+    ...candidate, id: team.id + ':discovered:' + candidate.url, teamId: team.id,
+    clubId: team.clubId, builtIn: true, discovered: true, events: []
+  };
+  try { await boundedRead(put(record)); }
+  catch { const transient = { ...record, transient: true }; temporary.set(record.id, transient); return transient; }
+  return record;
+}
+
+export function prepareTeamCalendar(team) {
+  if (!discovery.has(team.id)) {
+    const task = (async () => {
+      if ((await teamCalendars(team)).length) return { candidates: [] };
+      const entry = team.entries[0];
+      if (!entry) return { candidates: [] };
+      const result = await discoverTeam(entry);
+      const { candidates } = result;
+      const automatic = result.indexed ?? unambiguousCandidate(entry, candidates);
+      if (automatic) {
+        try {
+          await chooseDiscoveredCalendar(team, automatic);
+          return { candidates: [] };
+        } catch { /* Let the user choose or import instead. */ }
+      }
+      return result;
+    })().catch(() => ({ candidates: [] }));
+    discovery.set(team.id, task);
+  }
+  return discovery.get(team.id);
+}
+
+export async function preparePlayerCalendars(entries) {
+  return Promise.all((await calendarTeams(entries)).map(prepareTeamCalendar));
 }
 
 const temporary = new Map();

@@ -1,3 +1,4 @@
+import { preparePlayerCalendars } from './calendar/manager.js';
 import { trackLoading } from './loading.js';
 import { clubDirectory, loadFavoriteTeams, mountClubPlayers, mountSavedPlayer, rosterFingerprint } from './club-players.js';
 import { discoverCalendarEntries } from './calendar-refresh.js';
@@ -110,6 +111,14 @@ function renderFavorites() {
     const id = JSON.stringify(favorites[i]);
     return { ...resultCard(row, 'favorites', open.has(id)), id };
   }));
+  for (const row of selected) {
+    if (row.type !== 'players') continue;
+    if (row.roster?.year === currentSeason) {
+      void preparePlayerCalendars([row.roster.entry]).catch(() => {});
+    } else if (!row.roster && !row.pendingFavorite) {
+      void preparePlayerCalendars(row.entries).catch(() => {});
+    }
+  }
   updateNotificationFavorites(selected.flatMap(row => row.type === 'players'
     ? currentPlayers?.get(row.identity)?.entries ?? [] : row.entries));
 }
