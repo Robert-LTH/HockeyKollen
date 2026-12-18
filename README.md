@@ -36,7 +36,7 @@ Vid kalendersynk körs även `node scripts/sync-match-links.mjs`. Det skapar `di
 Det här repot innehåller källkoden, inte den publicerade sajtens genererade spelardata, matchstatistik eller kalendersnapshots. De filerna lagras inte i Git.
 
 1. Kör `npm ci` och `npm test`.
-2. Vid första start med `npm run dev` eller `npm run build` hämtas sökregistret automatiskt från Swehockey om `dist/index-data.json` saknas. Det kräver Python 3 och nätverk och kan ta flera minuter. Kör `python3 refresh.py` för full uppdatering inklusive matchdata.
+2. Kör vid behov `python3 refresh.py` för lokala matchdata och stöd för befintliga spelarfavoriter. Klubbval och trupper fungerar utan en lokal import.
 3. Kör `npm run dev` och öppna adressen som Vite skriver ut.
 
 Kör `npm run build` efter datagenerering och publicera innehållet i `build/`. Bygget typkontrollerar TypeScript och kopierar aktuella data från `dist/`. Testa produktionsbygget med `npm run preview`, även för offlineanvändning. Webbläsartesterna bygger klienten och använder ett separat testregister.
@@ -50,3 +50,4 @@ Sökningen filtrerar registret lokalt. Vid en entydig spelar- eller klubbträff 
 Använd Node 24 även för Python-importerna. En Node-process per importtråd återanvänds för anropen. Både webbläsaren och importerna använder samma klient och behåller den befintliga tolkningen av HTML, PDF och bilder.
 
 Ändra kontrakten i `openapi/swehockey.yaml` och `openapi/logos.yaml`. Kör `npm run generate:client` och checka in både `src/swehockey.generated.ts` och den körbara `dist/swehockey.generated.js`. Kör `npm run check:client` för att upptäcka avvikelser. Generatorn är avsedd för dessa GET-anrop med obligatoriska sökvägsparametrar. Metoderna returnerar `Promise<Response>` så att anroparen kan välja teckenkodning och kontrollera HTTP-status. Exempelvis hämtar `client.getSchedule('21603')` ett spelschema.
+Sök efter en klubb, välj säsong och öppna klubbkortet. Välj lag och serie och sedan en spelare ur Swehockeys trupp. Statistik och spelschema gäller den valda truppen. Spelade matcher kontrolleras mot laguppställningar. Spelare med samma namn i samma trupp kan inte väljas när de saknar en entydig identifierare.
