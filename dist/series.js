@@ -12,7 +12,7 @@ import { calendarMatches, stockholmTime } from './calendar.js';
 import { currentSchedule, formatLivePhase, historicalSeries, readStandings, swehockey } from './swehockey-matches.js';
 import { findBroadcast, hockeyTv } from './hockey-tv.js';
 import { normalize, playerSearchLink } from './player-search.js';
-import { formatMatchPeriod, matchCalendar, matchPhase } from './match-calendar.js';
+import { formatMatchPeriod, matchCalendar, matchPhase, isPostponed } from './match-calendar.js';
 import { applyLeagueBackground, leagueColor, leagueLabel, renderLeagueLegend } from './league-colors.js';
 
 const schedules = new Map();
@@ -132,7 +132,7 @@ function broadcastIcon(card, game, status) {
   link.removeAttribute('target');
   let started = false;
   card.addEventListener('toggle', async () => {
-    if (!card.open || started) return;
+    if (!card.open || started || !link.isConnected) return;
     started = true;
     status.textContent = 'Söker sändning hos Svensk Hockey TV…';
     try {
@@ -312,7 +312,7 @@ export function gameRow(game, note, seriesId, options = {}) {
     } else liveBadge.remove();
     summary.setAttribute('aria-label', [teams, date, ...labels, sourceLabel, eventLabel, score, phase].filter(Boolean).join(' · '));
   }
-  renderScore(game[2], formatLivePhase(details));
+  renderScore(isPostponed(game) ? 'Uppskjuten' : game[2], formatLivePhase(details));
 
   const body = element('div', '', 'match-card-body');
   const location = venue?.trim() || calendarVenue?.trim();
@@ -328,7 +328,8 @@ export function gameRow(game, note, seriesId, options = {}) {
   }
   const tvStatus = element('small', '', 'match-tv-status');
   tvStatus.setAttribute('role', 'status');
-  if (!calendarOnly) actions.append(broadcastIcon(card, game, tvStatus));
+  const tvLink = !calendarOnly && !isPostponed(game) ? broadcastIcon(card, game, tvStatus) : null;
+  if (tvLink) actions.append(tvLink);
   if (location) actions.append(mapLink(location));
   const calendarSlot = document.createComment('Kalenderpost');
   actions.append(calendarSlot);
@@ -428,7 +429,8 @@ export function gameRow(game, note, seriesId, options = {}) {
       }
       if (!match[5]?.live) {
         // A schedule score can be partial. Only a fresh live row supplies a clock.
-        renderScore(match[2], '');
+        renderScore(isPostponed(match) ? 'Uppskjuten' : match[2], '');
+        if (isPostponed(match)) { tvLink?.remove(); tvStatus.textContent = ''; }
         game[2] = match[2];
         game[5] = match[5];
         return true;

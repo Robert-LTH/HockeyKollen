@@ -771,7 +771,7 @@ span.calendar-day { color: var(--muted); }
 .confirmed-player-groups li + li { margin-block-start: .25rem; }
 .confirmed-player-groups a { color: var(--ink); }
 .match-calendar [data-phase="activity"] { --phase: var(--brand); }
-.match-calendar [data-phase="cancelled"] { --phase: var(--status-live); }
+.match-calendar [data-phase="cancelled"], .match-calendar [data-phase="postponed"] { --phase: var(--status-live); }
 .external-calendar-settings { margin-block: .6rem; }
 .external-calendar-settings > summary { cursor: pointer; color: var(--accent); }
 .external-calendar-settings fieldset { min-width: 0; border: 1px solid var(--line); margin-block: .55rem; }
