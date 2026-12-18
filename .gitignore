@@ -12,3 +12,7 @@ dist/standings/
 dist/player-history/
 dist/data/calendars/
 /build/
+
+# Generated public provider/address inventory (Pages only)
+.cache/calendar-discovery.json
+dist/data/calendar-discovery.json

@@ -52,6 +52,22 @@ jobs:
       - name: Generate the public search index
         run: python3 ensure_index.py
 
+      - name: Restore public calendar address metadata
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/calendar-discovery.json
+          key: calendar-discovery-v1-${{ github.run_id }}
+          restore-keys: calendar-discovery-v1-
+
+      - name: Discover public team calendar addresses
+        run: python3 -m swehockey.calendar_index
+
+      - name: Save public calendar address metadata
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/calendar-discovery.json
+          key: calendar-discovery-v1-${{ github.run_id }}
+
       - name: Build static site
         run: npm run build
         env:

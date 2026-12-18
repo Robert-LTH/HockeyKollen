@@ -96,3 +96,31 @@ test('Svenskalag link is offered for manual import when the provider blocks brow
   await expect(calendar.getByText('Importera ICS-fil')).toBeVisible();
   expect(await page.evaluate(() => window.providerRequests)).toBe(0);
 });
+
+test('Pages address inventory provides verified Svenskalag link without fetching event contents', async ({ page }) => {
+  const identity = JSON.stringify(['/Teams/Info/TeamRoster/90003#TST', 'Testköpings HF']);
+  const verified = {name:'U16',provider:'svenskalag',website:'https://www.svenskalag.se/testkoping-u16/kalender',url:'https://cal.svenskalag.se/321',verified:true};
+  await page.route('**/data/team-calendars.json', route => route.fulfill({ json: { schemaVersion: 1, teams: [] } }));
+  await page.route('**/data/calendar-discovery.json', route => route.fulfill({json:{schemaVersion:1,teams:{[identity]:{status:'found',hint:{website:'https://www.svenskalag.se/testkoping',provider:'svenskalag'},verified,candidates:[verified]}}}}));
+  await page.addInitScript(() => {
+    localStorage.setItem('hockeykollen.favorites.v1', JSON.stringify([{ name: 'Test, Robin', type: 'players', paths: ['/Teams/Info/TeamRoster/90003#TST'] }]));
+    const original = window.fetch.bind(window);
+    window.providerRequests = 0;
+    window.fetch = (input, options) => {
+      const url = new URL(String(input), location.href);
+      if (url.hostname.endsWith('svenskalag.se') || url.pathname.startsWith('/Teams/Info/Contacts/')) {
+        window.providerRequests++;
+        return Promise.reject(new TypeError('Should use build-time metadata'));
+      }
+      if (url.hostname === 'stats.swehockey.se') return Promise.reject(new TypeError('Fixture offline'));
+      return original(input, options);
+    };
+  });
+  await page.goto('/');
+  const favorite = page.locator('#favorite-results .player-details').first();
+  await favorite.locator(':scope > summary').click();
+  const calendar = favorite.locator('.upcoming-panel');
+  await calendar.locator(':scope > summary').click();
+  await expect(calendar.getByRole('link', {name:'Öppna lagets eller klubbens sida på Svenskalag.se'})).toHaveAttribute('href', verified.website);
+  expect(await page.evaluate(() => window.providerRequests)).toBe(0);
+});

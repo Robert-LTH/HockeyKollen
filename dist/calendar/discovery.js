@@ -3,6 +3,7 @@
 import { readText, requestOptions } from './providers.js';
 
 const requests = new Map();
+let generatedIndex;
 const key = value => String(value ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const first = value => key(value).split(' ')[0].replace(/s$/, '');
 const age = value => [...new Set([...String(value ?? '').matchAll(/\b[UJ](\d{1,2})(?:[PF])?\b/gi)].map(match => Number(match[1])))];
@@ -99,12 +100,39 @@ export async function validateAddress(candidate) {
   return candidate;
 }
 
+async function indexedDiscovery(entry) {
+  generatedIndex ??= fetch(new URL('../data/calendar-discovery.json', import.meta.url), requestOptions())
+    .then(response => response.ok ? response.json() : null).catch(() => null);
+  const index = await generatedIndex;
+  if (index?.schemaVersion !== 1) return;
+  const result = index.teams?.[JSON.stringify([entry.path, entry.team])];
+  if (!result || !result.hint && !result.candidates?.length) return;
+  const candidates = Array.isArray(result.candidates) ? result.candidates : [];
+  // A verified public URL can still be unreadable by the browser. Svenskalag
+  // and other providers are displayed as navigable choices, not live feeds.
+  const verified = result.verified;
+  if (verified?.provider === 'svenskalag') {
+    return { candidates: [], hint: { provider: 'svenskalag', website: verified.website, url: verified.url },
+      manual: candidates };
+  }
+  if (verified?.provider === 'laget-se' && verified.verified) {
+    return { candidates: [verified], hint: result.hint, indexed: verified };
+  }
+  if (candidates.length) return {
+    candidates: candidates.filter(item => item.provider === 'laget-se' && item.url),
+    manual: candidates.filter(item => item.provider !== 'laget-se'), hint: result.hint
+  };
+  return;
+}
+
 export function discoverTeam(entry) {
   const id = entry.path?.match(/^\/Teams\/Info\/TeamRoster\/(\d+)#[^#]+$/)?.[1];
   if (!id) return Promise.resolve({ candidates: [] });
   const cacheKey = JSON.stringify([entry.team, id]);
   if (!requests.has(cacheKey)) {
     const task = (async () => {
+      const indexed = await indexedDiscovery(entry);
+      if (indexed) return indexed;
       const html = await read('https://stats.swehockey.se/Teams/Info/Contacts/' + id);
       const direct = svenskalagHint(html, entry.team, true);
       if (direct) return { candidates: [], hint: direct };

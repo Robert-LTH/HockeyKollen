@@ -105,7 +105,7 @@ export function calendarSettings(entries, onChange, discover = false) {
         list.append(item);
       }
       if (discover && !records.length) {
-        const { candidates = [], hint } = choices.get(team.id) ?? {};
+        const { candidates = [], manual = [], hint } = choices.get(team.id) ?? {};
         section.append(node('p', candidates.length ? 'Välj kalender för lagets aktiviteter:' : 'Ingen säker kalender hittades. Lägg till lagets kalenderadress eller importera en ICS-fil.'));
         if (hint?.website) {
           const link = node('a', hint.provider === 'svenskalag' ? 'Öppna lagets eller klubbens sida på Svenskalag.se' : 'Öppna klubbens kontaktwebbplats');
@@ -113,6 +113,22 @@ export function calendarSettings(entries, onChange, discover = false) {
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
           section.append(link);
+        }
+        if (manual.length) {
+          const links = node('ul');
+          for (const candidate of manual) {
+            let url;
+            try { url = new URL(candidate.website); } catch { continue; }
+            if (url.protocol !== 'https:' || url.username || url.password) continue;
+            const item = node('li');
+            const link = node('a', candidate.name + ' · ' + providerName(candidate.provider));
+            link.href = url.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            item.append(link);
+            links.append(item);
+          }
+          section.append(links);
         }
         if (hint?.provider === 'svenskalag') {
           section.append(node('p', 'Svenskalag.se tillåter inte alltid hämtning från andra webbplatser. Öppna lagets kalender, välj Prenumerera, ladda ned ICS-filen och importera den här.'));

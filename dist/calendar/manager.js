@@ -115,7 +115,7 @@ export function prepareTeamCalendar(team) {
       if (!entry) return { candidates: [] };
       const result = await discoverTeam(entry);
       const { candidates } = result;
-      const automatic = unambiguousCandidate(entry, candidates);
+      const automatic = result.indexed ?? unambiguousCandidate(entry, candidates);
       if (automatic) {
         try {
           await chooseDiscoveredCalendar(team, automatic);
