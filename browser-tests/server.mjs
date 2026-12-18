@@ -9,7 +9,10 @@ const types = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascrip
 
 createServer(async (request, response) => {
   try {
-    const { pathname } = new URL(request.url, 'http://localhost');
+    const url = new URL(request.url, 'http://localhost');
+    // Also serve the production bundle under the GitHub Pages repository path.
+    const pathname = url.pathname.startsWith('/HockeyKollen/')
+      ? url.pathname.slice('/HockeyKollen'.length) : url.pathname;
     if (pathname === '/index-data.json') {
       response.setHeader('Content-Type', 'application/json');
       response.end(JSON.stringify({
