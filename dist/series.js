@@ -652,7 +652,7 @@ export function setupMatchResults(panel, { showCalendar = false, showPlayerNote 
       return;
     }
 
-    const { entries, teams, leagueIds, playerEntries = [], playerStatus } = targets;
+    const { entries, teams, leagueIds, playerEntries = [], playerStatus, fresh = false } = targets;
     const playerGroups = seriesForEntries(playerEntries);
     const playerGroupTeams = new Map([...playerGroups].map(([id, { teams }]) =>
       [id, new Set([...teams].map(normalize))]));
@@ -677,7 +677,8 @@ export function setupMatchResults(panel, { showCalendar = false, showPlayerNote 
     }
 
     const rows = await collectSchedules([...groups.values()], isCurrent, async ([id, label, wholeSeries]) => {
-      const snapshot = historical ? null : await getGames(id).catch(() => null);
+      if (fresh) currentSchedules.delete(id);
+      const snapshot = historical || fresh ? null : await getGames(id).catch(() => null);
       const schedule = !snapshot || snapshot.some(([date]) => date.startsWith(today))
         ? await getCurrentGames(id).then(result => result.rows).catch(error => {
           if (!snapshot) throw error;

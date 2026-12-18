@@ -26,7 +26,7 @@ async function readCache(cache, key, parse) {
   }
 }
 
-export async function loadData(path, { parse = JSON.parse, request = {}, equivalent } = {}) {
+export async function loadData(path, { parse = JSON.parse, request = {}, fresh = false, equivalent } = {}) {
   const key = new URL(path, document.baseURI).href;
   const cache = await globalThis.caches?.open(cacheName).catch(() => null);
   const saved = await readCache(cache, key, parse);
@@ -57,7 +57,7 @@ export async function loadData(path, { parse = JSON.parse, request = {}, equival
     return data;
   }
 
-  if (!saved) return refresh();
+  if (!saved || fresh) return refresh();
   if (preferNetwork) {
     return refresh().catch(() => {
       report({ path, offline: true });

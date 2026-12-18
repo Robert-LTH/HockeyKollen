@@ -310,6 +310,10 @@ summary.result::after { content: "+"; margin-left: auto; color: var(--brand); fo
   font-size: 1.45rem;
   line-height: 1;
 }
+.has-player-refresh > .player-details > summary.result { padding-right: 6.8rem; }
+.player-data-refresh { right: 3.75rem; }
+.statistics-total-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.statistics-total-body > p { color: var(--muted); margin: .3rem 0 .65rem; font-size: .9rem; }
 .favorite-toggle:hover { border-color: var(--secondary); }
 .favorite-toggle[aria-pressed=true] { background: var(--secondary-panel); border-color: var(--secondary); }
 

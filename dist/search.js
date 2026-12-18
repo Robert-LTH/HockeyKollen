@@ -1,4 +1,4 @@
-import { clubDirectory, mountClubPlayers, mountSavedPlayer } from './club-players.js';
+import { clubDirectory, loadFavoriteTeams, mountClubPlayers, mountSavedPlayer, rosterFingerprint } from './club-players.js';
 import { discoverCalendarEntries } from './calendar-refresh.js';
 import { stockholmTime } from './calendar.js';
 import { loadClubLogos, teamBadge } from './club-logos.js';
@@ -92,17 +92,23 @@ function favoriteMatches(saved, row) {
 }
 
 function renderFavorites() {
-  const selected = favorites.flatMap(saved => {
+  const open = new Set([...document.querySelectorAll('#favorite-results .player-details[open]')]
+    .map(card => card.dataset.resultIdentity));
+  const selected = favorites.map(saved => {
     if (saved.roster) {
       const { name, entry, year } = saved.roster;
-      return [{ name, type: 'players', details: entry.team + ' · ' + seasonLabel(year),
-        entries: [], roster: saved.roster, identity: rosterKey(saved.roster) }];
+      return { name, type: 'players', details: entry.team + ' · ' + seasonLabel(year),
+        entries: [], roster: saved.roster, identity: rosterKey(saved.roster) };
     }
     const match = rows?.find(row => favoriteMatches(saved, row))
       ?? [...(archivesBySeason.get(saved.season)?.people.values() ?? [])].find(row => favoriteMatches(saved, row));
-    return match ? [match] : [];
+    return match ?? { name: saved.name, type: saved.type, details: saved.district ?? '',
+      identity: saved.identity, entries: [], pendingFavorite: saved };
   });
-  view.favorites(selected.map(row => resultCard(row, 'favorites')));
+  view.favorites(selected.map((row, i) => {
+    const id = JSON.stringify(favorites[i]);
+    return { ...resultCard(row, 'favorites', open.has(id)), id };
+  }));
   updateNotificationFavorites(selected.flatMap(row => row.type === 'players'
     ? currentPlayers?.get(row.identity)?.entries ?? [] : row.entries));
 }
@@ -114,7 +120,8 @@ function resultIdentity(row) {
 function resultCard(row, section = 'results', keepOpen = false) {
   return {
     id: resultIdentity(row), name: row.name, details: row.details, club: row.type === 'clubs',
-    fixedSeason: !!row.roster,
+    reloadable: !!row.roster,
+    fixedSeason: !!row.roster || !!row.pendingFavorite,
     saved: favoriteIndex(row) >= 0,
     toggle: () => toggleFavorite(row, section),
     mount: (details, seasonSelect) => mountDetails(row, section, keepOpen, details, seasonSelect)
@@ -124,28 +131,40 @@ function resultCard(row, section = 'results', keepOpen = false) {
 function mountDetails(row, section, keepOpen, details, favoriteSeason) {
   const link = details.querySelector('summary');
   const meta = link.querySelector('small');
-  link.prepend(teamBadge(row.name, row.details, row.type === 'clubs'));
+  const badge = teamBadge(row.name, row.details, row.type === 'clubs');
+  link.prepend(badge);
   details.dataset.viewKey = JSON.stringify([section, row.type, row.name, row.details, row.entries[0]?.path]);
   const restored = restoredViews.get(details.dataset.viewKey);
   if (restored) restoredViews.delete(details.dataset.viewKey);
+  const listeners = new AbortController();
   if (favoriteSeason) {
+    favoriteSeason.replaceChildren();
     fillSeasons(favoriteSeason);
     favoriteSeason.value = String(favoriteSeasons.get(details.dataset.viewKey) ?? season.value);
     favoriteSeason.addEventListener('change', () => {
       favoriteSeasons.set(details.dataset.viewKey, Number(favoriteSeason.value));
       renderSeason();
-    });
+    }, { signal: listeners.signal });
   }
   let renderedSeason;
   let statisticsPanel;
-  function renderSeason() {
+  let savedPanel;
+  function renderSeason(fresh = false) {
     const selectedSeason = row.roster?.year ?? favoriteSeasons.get(details.dataset.viewKey) ?? Number(season.value);
     if (favoriteSeason) favoriteSeason.value = String(selectedSeason);
     if (!details.open || renderedSeason === selectedSeason) return;
     renderedSeason = selectedSeason;
     while (link.nextSibling) link.nextSibling.remove();
     if (row.roster) {
-      details.append(mountSavedPlayer(row.roster, currentSeason));
+      savedPanel = mountSavedPlayer(row.roster, currentSeason, findFavoriteClub, { fresh });
+      details.append(savedPanel);
+      return;
+    }
+    if (row.pendingFavorite) {
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      status.textContent = 'Favoriten är sparad. Detaljer visas när uppgifterna finns tillgängliga.';
+      details.append(status);
       return;
     }
     const hasClubCalendar = row.type === 'clubs' && row.clubPaths.length > 0;
@@ -273,21 +292,46 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
     details.append(series);
   }
   cardSeasonViews.set(details, renderSeason);
+  details.addEventListener('reload-player-data', () => {
+    details.open = true;
+    if (savedPanel) savedPanel.dispatchEvent(new Event('reload-player-data'));
+    else renderSeason(true);
+  }, { signal: listeners.signal });
   details.addEventListener('toggle', () => {
     if (details.open && details.isConnected) renderSeason();
-  });
+  }, { signal: listeners.signal });
   if (restored || keepOpen) details.open = true;
+  if (details.open) renderSeason();
+  return () => {
+    listeners.abort();
+    badge.remove();
+    while (link.nextSibling) link.nextSibling.remove();
+  };
 }
 
 const rosterKey = ({ name, entry, year }) => JSON.stringify([name, entry.path, year]);
 
-function rosterFavoriteButton(roster) {
+function rosterFavoriteButton(roster, birth) {
   const row = { name: roster.name, type: 'players', roster, entries: [], identity: rosterKey(roster) };
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'submit';
   button.dataset.rosterFavorite = rosterKey(roster);
-  button.addEventListener('click', () => toggleFavorite(row, 'results'));
+  button.addEventListener('click', async () => {
+    if (favoriteIndex(row) < 0 && globalThis.crypto?.randomUUID) {
+      button.disabled = true;
+      try {
+        const salt = crypto.randomUUID();
+        const proof = await rosterFingerprint(birth, salt);
+        if (proof) row.roster = { ...roster, salt, proof };
+      } catch {
+        // Keep the original trupp when browser cryptography is unavailable.
+      } finally {
+        button.disabled = false;
+      }
+    }
+    toggleFavorite(row, 'results');
+  });
   updateRosterButton(button, favoriteIndex(row) >= 0);
   return button;
 }
@@ -298,6 +342,7 @@ function updateRosterButton(button, saved) {
 }
 
 function favoriteIndex(row) {
+  if (row.pendingFavorite) return favorites.indexOf(row.pendingFavorite);
   return favorites.findIndex(item => favoriteMatches(item, row));
 }
 
@@ -319,6 +364,7 @@ function toggleFavorite(row, section) {
     return;
   }
   favorites = next;
+  if (row.roster && existing < 0) void loadFavoriteTeams(row.roster, currentSeason, findFavoriteClub);
   if (row.roster) {
     for (const button of document.querySelectorAll('[data-roster-favorite]')) {
       if (button.dataset.rosterFavorite === rosterKey(row.roster)) updateRosterButton(button, existing < 0);
@@ -395,6 +441,7 @@ export function showMore() {
 
 export function connect(callbacks) {
   view = callbacks;
+  renderFavorites();
   restoreSearch();
   void loadIndex();
 }
@@ -413,6 +460,13 @@ function restoreSearch() {
   }
 }
 const calendarClubs = new Map();
+
+async function findFavoriteClub(team) {
+  const name = normalize(team).replace(/ [a-z0-9]$/, '');
+  const candidates = calendarClubs.get(name)
+    ?? (await clubDirectory()).flatMap(([club, , path]) => normalize(club) === name ? [{ name: club, path }] : []);
+  return candidates.length === 1 ? candidates[0] : undefined;
+}
 
 function calendarClubPaths(row, player) {
   if (row.type === 'clubs') return row.clubPaths;

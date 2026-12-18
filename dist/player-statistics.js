@@ -31,15 +31,15 @@ async function loadSeries(id) {
   return cache.get(id);
 }
 
-function loadHistoricalSeries(id) {
-  if (!historicalCache.has(id)) {
+function loadHistoricalSeries(id, fresh) {
+  if (fresh || !historicalCache.has(id)) {
     const request = fetch(`${swehockey}/Teams/Info/PlayersByTeam/${id}`, {
-      credentials: 'omit', signal: AbortSignal.timeout(8000)
+      credentials: 'omit', cache: fresh ? 'reload' : 'default', signal: AbortSignal.timeout(8000)
     }).then(async response => {
       if (!response.ok) throw new Error('Player statistics unavailable');
       return new DOMParser().parseFromString(await response.text(), 'text/html');
     }).catch(error => {
-      historicalCache.delete(id);
+      if (historicalCache.get(id) === request) historicalCache.delete(id);
       throw error;
     });
     historicalCache.set(id, request);
@@ -47,8 +47,8 @@ function loadHistoricalSeries(id) {
   return historicalCache.get(id);
 }
 
-async function historicalRecord(id, anchorId, team, name) {
-  const page = await loadHistoricalSeries(id);
+async function historicalRecord(id, anchorId, team, name, fresh) {
+  const page = await loadHistoricalSeries(id, fresh);
   const anchor = page.getElementById(anchorId) ?? page.getElementById(team);
   const container = anchor?.nextElementSibling;
   if (!container?.matches('table.tblBorderNoPad')) return undefined;
@@ -204,7 +204,7 @@ export function playerStatisticsPanel(message) {
   return panel;
 }
 
-export function playerStatistics(player, rosters, { historical = false, live = false } = {}) {
+export function playerStatistics(player, rosters, { historical = false, live = false, fresh = false } = {}) {
   const panel = playerStatisticsPanel('Laddar spelarstatistik…');
   const status = panel.querySelector('[role="status"]');
 
@@ -216,7 +216,7 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     let values;
     if (matching.length === 1 && id) {
       if (historical || live) {
-        values = await historicalRecord(id, entry.path.split('#')[1], entry.team, player.name);
+        values = await historicalRecord(id, entry.path.split('#')[1], entry.team, player.name, fresh);
       } else {
         const teams = await loadSeries(id);
         const team = Object.hasOwn(teams, entry.team) ? teams[entry.team] : {};
@@ -234,13 +234,26 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     });
     const total = element('article', '');
     total.className = 'statistics-card statistics-total';
-    total.append(element('h4', 'Totalt'));
+    const header = element('header', '');
+    header.className = 'statistics-total-header';
+    const toggle = element('button', 'Stäng', 'submit');
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'true');
+    const body = element('div', '');
+    body.className = 'statistics-total-body';
+    toggle.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      toggle.textContent = body.hidden ? 'Visa' : 'Stäng';
+      toggle.setAttribute('aria-expanded', String(!body.hidden));
+    });
+    header.append(element('h4', 'Totalt'), toggle);
+    total.append(header, body);
     if (records.length) {
       const seriesLabel = records.length === 1 ? '1 serie eller grupp' : `${records.length} serier eller grupper`;
-      total.append(element('p', `Rapporterad statistik från ${seriesLabel}`));
-      appendMetrics(total, totalStatistics(records.map(record => record.values)), records);
+      body.append(element('p', `Rapporterad statistik från ${seriesLabel}`));
+      appendMetrics(body, totalStatistics(records.map(record => record.values)), records);
     } else {
-      total.append(element('p', 'Ingen rapporterad statistik att summera.'));
+      body.append(element('p', 'Ingen rapporterad statistik att summera.'));
     }
     panel.append(total);
   });

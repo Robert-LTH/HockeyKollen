@@ -20,15 +20,16 @@ function overview(id) {
   return overviewPages.get(id);
 }
 
-export async function historicalSeries(id, season) {
-  const page = await overview(id);
+export async function historicalSeries(id, season, { fresh = false } = {}) {
+  const load = fresh ? id => readPage('Overview', id) : overview;
+  const page = await load(id);
   const option = [...page.querySelectorAll('#content select option')]
     .find(entry => text(entry) === season && groupId(entry.value));
   const seasonLink = [...page.querySelectorAll('#menuUl li > a[href]')]
     .find(link => text(link) === season && groupId(link.getAttribute('href')));
   const target = groupId(option?.value ?? seasonLink?.getAttribute('href'));
   if (!target) return [];
-  const archive = await overview(target);
+  const archive = await load(target);
   const groups = new Map([[target, '']]);
   const menu = archive.querySelector('#menuUl');
   const links = [...(menu?.querySelectorAll('li > a[href]') ?? [])];
