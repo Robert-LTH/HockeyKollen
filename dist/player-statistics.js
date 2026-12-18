@@ -192,7 +192,8 @@ function totalStatistics(records) {
 function appendMetrics(card, values, sources, goalieHeading = 'h5') {
   const panel = element('section', '');
   panel.className = 'stat-events';
-  const disclosure = element('details', '', 'stat-event-disclosure');
+  const disclosure = element('details', '');
+  disclosure.className = 'stat-event-disclosure';
   disclosure.hidden = true;
   disclosure.append(element('summary', 'Matchhändelser'), panel);
   const skater = metrics(values, skaterFields, sources, panel, disclosure);
