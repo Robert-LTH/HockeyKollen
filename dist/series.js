@@ -8,7 +8,7 @@ import { discoverCalendarEntries, discoverFriendlySeries } from './calendar-refr
 import { loadData } from './data-cache.js';
 import { invalidateMatchDetails, livePenaltyOverview, matchDetails, playerInLineup } from './match-details.js';
 import { teamBadge } from './club-logos.js';
-import { jonstorpCalendar, refreshJonstorpCalendar, stockholmTime } from './calendar.js';
+import { calendarMatches, stockholmTime } from './calendar.js';
 import { currentSchedule, formatLivePhase, historicalSeries, readStandings, swehockey } from './swehockey-matches.js';
 import { findBroadcast, hockeyTv } from './hockey-tv.js';
 import { normalize, playerSearchLink } from './player-search.js';
@@ -153,13 +153,8 @@ function broadcastIcon(card, game, status) {
   return link;
 }
 
-async function refreshGame(game, seriesId, calendarId) {
-  if (!seriesId) {
-    const calendar = await refreshJonstorpCalendar();
-    const match = calendar.find(entry => calendarId ? entry.calendarId === calendarId : matchKey(entry.game) === matchKey(game));
-    if (!match) throw new Error('Match missing from calendar');
-    return match;
-  }
+async function refreshGame(game, seriesId) {
+  if (!seriesId) throw new Error('Match has no official series');
   const [date, pairing, , , path, details] = game;
   const { rows, checkedAt } = await currentSchedule(seriesId, stockholmTime(new Date()).slice(0, 10));
   const sameDay = rows.filter(([day, teams]) => day.slice(0, 10) === date.slice(0, 10) && teams === pairing);
@@ -261,7 +256,7 @@ function matchTime(game, end, allDay) {
 }
 
 export function gameRow(game, note, seriesId, options = {}) {
-  const { calendarId, eventUrl, calendarVenue, archive = false, leagues = [], sourceLabel,
+  const { eventUrl, calendarVenue, archive = false, leagues = [], sourceLabel,
     fullscreen = false, end, side, calendarOnly, allDay, eventLabel } = options;
   let sources = options.sources ?? [];
   const [date, teams, , venue, path, details] = game;
@@ -346,7 +341,7 @@ export function gameRow(game, note, seriesId, options = {}) {
   const refresh = matchIcon('button', { label: 'Uppdatera match', symbol: '↻' });
   const status = element('small', '', 'match-refresh-status');
   status.setAttribute('role', 'status');
-  if (!archive) actions.append(refresh);
+  if (!archive && seriesId) actions.append(refresh);
   if (!fullscreen) {
     const expand = fullscreenButton();
     expand.addEventListener('click', () => {
@@ -440,7 +435,7 @@ export function gameRow(game, note, seriesId, options = {}) {
     refresh.disabled = true;
     status.textContent = 'Hämtar matchuppgifter…';
     try {
-      const updated = await trackLoading(refreshGame(game, seriesId, calendarId));
+      const updated = await trackLoading(refreshGame(game, seriesId));
       if (!row.isConnected) return;
       const detail = body.querySelector('.match-details');
       const activeTab = detail.querySelector('[aria-pressed="true"]')?.textContent;
@@ -857,7 +852,7 @@ export function seriesList(entries, rosters, groupStatistics, restoredSeries, di
         const renderRow = game => {
           const entry = calendarEntries.get(matchKey(game));
           return gameRow(game, entry?.note, id, {
-            sources: entry ? ['laget.se'] : [], eventUrl: entry?.eventUrl, calendarVenue: entry?.game[3], leagues: [name]
+            sources: entry ? [entry.provider === 'laget-se' ? 'laget.se' : entry.provider === 'file' ? 'ICS-fil' : 'Lagets kalender'] : [], eventUrl: entry?.eventUrl, calendarVenue: entry?.game[3], leagues: [name]
           });
         };
         function renderGames() {
@@ -899,7 +894,7 @@ export function seriesList(entries, rosters, groupStatistics, restoredSeries, di
             if (request === selection) status.textContent = 'Matchlistan kunde inte laddas. Välj serien igen.';
           });
         });
-        trackLoading(jonstorpCalendar([...teams].map(([path, team]) => ({ path, team })))).then(calendar => {
+        trackLoading(calendarMatches([...teams].map(([path, team]) => ({ path, team, league: name })))).then(calendar => {
           if (request !== selection) return;
           calendarEntries = new Map(calendar.map(entry => [matchKey(entry.game), entry]));
           if (rows) games.updateRenderer(renderRow);

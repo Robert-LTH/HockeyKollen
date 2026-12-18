@@ -2,12 +2,12 @@ import { test, expect } from 'playwright/test';
 
 test('club search, favorites and palette survive the relevant interactions', async ({ page }) => {
   await page.goto('/?player=Robin');
-  await page.locator('#query').fill('Jonstorp');
+  await page.locator('#query').fill('Testköping');
   const results = page.locator('#results');
-  const favorite = results.getByRole('button', { name: 'Favorit · Jonstorps IF IshF' });
+  const favorite = results.getByRole('button', { name: 'Favorit · Testköpings HF' });
   await favorite.click();
   await expect(favorite).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#query').fill('Jonstorp');
+  await page.locator('#query').fill('Testköping');
   await expect(results.locator('li')).toHaveCount(1);
   await expect(results).toContainText('Klubb');
   await page.locator('#settings-menu > summary').click();
@@ -19,7 +19,7 @@ test('club search, favorites and palette survive the relevant interactions', asy
   await page.locator('#favorite-results .favorite-toggle').press('Enter');
   await expect(page.locator('#favorites')).toBeHidden();
   await expect(page.locator('#query')).toBeFocused();
-  await page.locator('#query').fill('Jonstorp');
+  await page.locator('#query').fill('Testköping');
   await expect(favorite).toHaveAttribute('aria-pressed', 'false');
 });
 

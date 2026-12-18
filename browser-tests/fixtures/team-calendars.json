@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "teams": [
+    {
+      "id": "testkopings-hf-2011",
+      "clubKey": "TestkopingsHF",
+      "clubName": "Testköpings HF",
+      "birthYear": 2011,
+      "teamName": "Testköping Team 11",
+      "rosters": [
+        "/Teams/Info/TeamRoster/90003#TST",
+        "/Teams/Info/TeamRoster/90005#TST"
+      ],
+      "calendars": [
+        {
+          "id": "laget",
+          "provider": "laget-se",
+          "website": "https://www.laget.se/TestkopingTeam11",
+          "url": "https://cal.laget.se/TestkopingTeam11.ics",
+          "visibility": "public",
+          "verificationStatus": "verified",
+          "snapshot": "testkopings-hf-2011.json"
+        }
+      ]
+    },
+    {
+      "id": "testkopings-hf-2012",
+      "clubKey": "TestkopingsHF",
+      "clubName": "Testköpings HF",
+      "birthYear": 2012,
+      "teamName": "Testköping Team 12",
+      "rosters": [
+        "/Teams/Info/TeamRoster/90006#TST"
+      ],
+      "calendars": [
+        {
+          "id": "laget",
+          "provider": "laget-se",
+          "website": "https://www.laget.se/TestkopingTeam12",
+          "url": "https://cal.laget.se/TestkopingTeam12.ics",
+          "visibility": "public",
+          "verificationStatus": "verified",
+          "snapshot": "testkopings-hf-2012.json"
+        }
+      ]
+    }
+  ]
+}

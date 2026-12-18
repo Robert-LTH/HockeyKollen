@@ -1,10 +1,10 @@
 import { test, expect } from 'playwright/test';
 
-test('match cards show gathering times from both Jonstorp teams', async ({ page }) => {
-  const team = 'Jonstorps IF IshF';
+test('match cards show gathering times from both Testköping teams', async ({ page }) => {
+  const team = 'Testköpings HF';
   const matches = [
-    { series: '21606', feed: 'JIFTeam12', day: '2026-12-11', start: '19:15', time: '18:00', opponent: 'Mörrums GoIS IK' },
-    { series: '21603', feed: 'JIFTeam11', day: '2026-12-12', start: '09:45', time: '08:30', opponent: 'Kristianstads IK' }
+    { series: '90006', feed: 'TestkopingTeam12', day: '2026-12-11', start: '19:15', time: '18:00', opponent: 'Exempelstad IK' },
+    { series: '90003', feed: 'TestkopingTeam11', day: '2026-12-12', start: '09:45', time: '08:30', opponent: 'Demoklubbens IK' }
   ];
   await page.clock.setFixedTime(new Date('2026-12-11T12:00Z'));
   await page.addInitScript(({ team, matches }) => {
@@ -33,7 +33,7 @@ test('match cards show gathering times from both Jonstorp teams', async ({ page 
   await page.goto('/');
   await page.evaluate(async ({ team, matches }) => {
     const { seriesList, teamMatchCalendar } = await import('/series.js');
-    const entries = matches.map(({ series }) => ({ team, league: 'Serie ' + series, path: '/Teams/Info/TeamRoster/' + series + '#JON' }));
+    const entries = matches.map(({ series }) => ({ team, league: 'Serie ' + series, path: '/Teams/Info/TeamRoster/' + series + '#TST' }));
     const calendar = teamMatchCalendar(entries, {});
     const series = seriesList(entries, new Map());
     calendar.open = series.open = true;
@@ -98,9 +98,9 @@ test('calendar settings import, filter and retain activities across a reload', a
 
   async function settings() {
     await expect(page.locator('#updated')).toContainText('Register hämtat');
-    await page.locator('#query').fill('Jonstorps IF IshF');
+    await page.locator('#query').fill('Testköpings HF');
     await page.getByRole('button', { name: 'Sök', exact: true }).click();
-    const card = page.locator('#results .player-details').filter({ hasText: 'Jonstorps IF IshF' }).first();
+    const card = page.locator('#results .player-details').filter({ hasText: 'Testköpings HF' }).first();
     await card.locator('summary').first().click();
     const calendar = card.locator('.upcoming-panel');
     await calendar.locator(':scope > summary').click();
@@ -110,7 +110,7 @@ test('calendar settings import, filter and retain activities across a reload', a
 
   await page.goto('/');
   let calendar = await settings();
-  let team = calendar.getByRole('group', { name: 'Jonstorp Team 11' });
+  let team = calendar.getByRole('group', { name: 'Testköping Team 11' });
   await expect(team.getByText('Visar senast publicerade kalender', { exact: false })).toBeVisible();
 
   const date = new Date(Date.now() + 86400000 * 2).toISOString().slice(0, 10);
@@ -161,7 +161,7 @@ test('calendar settings import, filter and retain activities across a reload', a
   await context.setOffline(true);
   await page.reload();
   calendar = await settings();
-  team = calendar.getByRole('group', { name: 'Jonstorp Team 11' });
+  team = calendar.getByRole('group', { name: 'Testköping Team 11' });
   await expect(team.getByText('calendar-test.ics', { exact: false })).toBeVisible();
   await calendar.locator('button[data-day="' + date + '"]').click();
   await expect(calendar.getByText(eventTitle, { exact: true })).toBeVisible();
@@ -173,7 +173,7 @@ test('completed match has a calendar button without opening the team calendar or
   await page.addInitScript(() => {
     const original = window.fetch.bind(window);
     window.fetch = (input, options) => {
-      if (String(input) === 'https://cal.laget.se/JIFTeam12.ics') {
+      if (String(input) === 'https://cal.laget.se/TestkopingTeam12.ics') {
         return window.testCalendar ? Promise.resolve(new Response(window.testCalendar))
           : Promise.reject(new TypeError('Calendar offline'));
       }
@@ -181,28 +181,28 @@ test('completed match has a calendar button without opening the team calendar or
     };
   });
   await page.route('**/data/calendars/match-links.json', route => route.fulfill({ json: {
-    '21606|2026-12-13 10:50|Jonstorps IF IshF - Trelleborgs IF': {
-      calendar: 'jonstorps-if-2012:laget', url: 'https://www.laget.se/JIFTeam12/Event/Month/2026/12#js-event-13-31096454'
+    '90006|2026-12-13 10:50|Testköpings HF - Provhamns IF': {
+      calendar: 'testkopings-hf-2012:laget', url: 'https://www.laget.se/TestkopingTeam12/Event/Month/2026/12#js-event-13-99003'
     }
   }}));
   await page.goto('/');
   await page.evaluate(async () => {
     const { gameRow } = await import('/series.js');
-    const game = ['2026-12-13 10:50', 'Jonstorps IF IshF - Trelleborgs IF', '3 - 7', 'Jonstorps Ishall', '/Game/Events/500'];
-    document.body.replaceChildren(gameRow(game, '', '21606'), gameRow(['2026-12-14 10:50', ...game.slice(1)], '', '21606'));
+    const game = ['2026-12-13 10:50', 'Testköpings HF - Provhamns IF', '3 - 7', 'Testköpings Ishall', '/Game/Events/500'];
+    document.body.replaceChildren(gameRow(game, '', '90006'), gameRow(['2026-12-14 10:50', ...game.slice(1)], '', '90006'));
   });
   const card = page.locator('.match-card').first();
   await card.locator('.match-summary').click();
   const link = card.getByLabel('Öppna kalenderpost');
   await expect(link).toBeVisible();
-  await expect(link).toHaveAttribute('href', 'https://www.laget.se/JIFTeam12/Event/Month/2026/12#js-event-13-31096454');
+  await expect(link).toHaveAttribute('href', 'https://www.laget.se/TestkopingTeam12/Event/Month/2026/12#js-event-13-99003');
   await expect(page.locator('.match-card').last().getByLabel('Öppna kalenderpost')).toHaveCount(0);
   const retry = card.getByRole('button', { name: 'Försök igen' });
   await expect(retry).toBeVisible();
   await page.evaluate(() => { window.testCalendar = [
     'BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:completed',
     'DTSTART:20261213T095000Z', 'DTEND:20261213T115000Z',
-    'SUMMARY:Match Jonstorps IF IshF - Trelleborgs IF',
+    'SUMMARY:Match Testköpings HF - Provhamns IF',
     'DESCRIPTION:Samlingstid\\n2026-12-13 09:40\\nÖvrig info\\nTestanteckning',
     'END:VEVENT', 'END:VCALENDAR'
   ].join('\r\n'); });
@@ -221,20 +221,20 @@ test('home screen shows Team 12 calendar and notes even if storage hangs', async
     const open = indexedDB.open.bind(indexedDB);
     indexedDB.open = (name, version) => name === 'hockeykollen-calendars' ? {} : open(name, version);
     const original = window.fetch.bind(window);
-    window.fetch = (input, options) => String(input).includes('JIFTeam12.ics')
+    window.fetch = (input, options) => String(input).includes('TestkopingTeam12.ics')
       ? Promise.resolve(new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT',
-        'UID:31096454@laget.se', 'DTSTART:20261213T095000Z', 'DTEND:20261213T115000Z',
-        'SUMMARY:Match Jonstorps IF IshF - Trelleborgs IF',
-        'DESCRIPTION:Samlingstid kl. 09:40\\nLäs mer om matchen\\nhttps://www.laget.se/JIFTeam12/Division/Game/589851/12625161',
+        'UID:99003@laget.se', 'DTSTART:20261213T095000Z', 'DTEND:20261213T115000Z',
+        'SUMMARY:Match Testköpings HF - Provhamns IF',
+        'DESCRIPTION:Samlingstid kl. 09:40\\nLäs mer om matchen\\nhttps://www.laget.se/TestkopingTeam12/Division/Game/99001/99002',
         'END:VEVENT', 'END:VCALENDAR'].join('\r\n'))) : original(input, options);
   });
   await page.goto('/');
   await page.evaluate(async () => {
     const { gameRow } = await import('/series.js');
-    document.body.replaceChildren(gameRow(['2026-12-13 10:50', 'Jonstorps IF IshF - Trelleborgs IF', '3 - 7', 'Jonstorps Ishall'], '', '21606'));
+    document.body.replaceChildren(gameRow(['2026-12-13 10:50', 'Testköpings HF - Provhamns IF', '3 - 7', 'Testköpings Ishall'], '', '90006'));
   });
   await page.locator('.match-summary').click();
   await expect(page.locator('.calendar-note')).toContainText('09:40');
   await expect(page.getByLabel('Öppna kalenderpost')).toHaveAttribute('href',
-    'https://www.laget.se/JIFTeam12/Event/Month/2026/12#js-event-13-31096454');
+    'https://www.laget.se/TestkopingTeam12/Event/Month/2026/12#js-event-13-99003');
 });

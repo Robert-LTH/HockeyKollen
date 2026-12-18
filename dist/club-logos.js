@@ -5,46 +5,32 @@ const byName = new Map();
 const pendingImages = new Map();
 let imageCache;
 
-// The federation's district captions are sometimes shorter than its team names.
-const districtAliases = new Map([
-  ['Borås HC', ['Borås', 'Västergötland']],
-  ['Borlänge HF', ['Borlänge', 'Dalarna']],
-  ['Enköpings SK HK', ['Enköping', 'Uppland']],
-  ['Halmstad Hammers HC', ['Hammers', 'Skåne']],
-  ['IFK Arboga', ['Arboga', 'Västmanland']],
-  ['IF Sundsvall Hockey', ['Sundsvall', 'Medelpad']],
-  ['IF Troja-Ljungby', ['Troja/Ljungby', 'Småland']],
-  ['Kalmar HC', ['Kalmar', 'Småland']],
-  ['Kils AIK', ['Kils AIK IK', 'Värmland']],
-  ['Kristianstads IK', ['Kristianstad', 'Skåne']],
-  ['Mariestad BoIS HC', ['Mariestad', 'Västergötland']],
-  ['Mörrums GoIS IK', ['Mörrum', 'Blekinge']],
-  ['Nacka HK', ['Nacka', 'Stockholm']],
-  ['Nyköpings SK', ['Nyköping', 'Södermanland']],
-  ['Piteå HC', ['Piteå', 'Norrbotten']],
-  ['SK Lejon', ['Lejon', 'Västerbotten']],
-  ['Strömsbro IF', ['Strömsbro', 'Gästrikland']],
-  ['Tyringe SoSS', ['Tyringe', 'Skåne']],
-  ['Valbo HC', ['Valbo', 'Gästrikland']],
-  ['Västerås IK', ['Västerås', 'Västmanland']],
-  ['Östersunds IK', ['Östersund', 'Jämtl. Härjedalen']]
-].map(([name, target]) => [key(name), target]));
+// Match federation data using exact names or a unique, normalized abbreviation.
+// Ambiguous aliases fall back to initials, never another club's badge.
+const aliasByDistrict = new Map();
+const aliasByName = new Map();
 
-// This image is published by AK Ishockey via its official club page.
-const akLogo = 'https://www.holdsport.dk/media/W1siZiIsIjIwMjMvMTEvMDgvMzgxNGFzZDY2N19BS19wb3NfcnVuZC5wbmciXSxbInAiLCJ0aHVtYiIsIjYwMHgiXV0=?sha=62bd334aec00ed84';
+function shortKey(name) {
+  return key(name.replace(/\s+(?:HC|HK|IK|IF|HF|IshF|BK|SK|Hockey)(?=\s|$)/gi, '').replace(/s$/i, ''));
+}
+
+function addUnique(map, name, url) {
+  if (!name) return;
+  if (!map.has(name)) map.set(name, url);
+  else if (map.get(name) !== url) map.set(name, null);
+}
 
 function clubLogo(name, district) {
   const cleanName = name.replace(/\s+(?:Postponed|Cancelled|Canceled)$/i, '');
   const baseName = cleanName.replace(/\s+(?:bl[åa]|r[öo]d|vit|svart|gr[öo]n|gul|orange|DamJ)(?:\s+\d+)?$/i, '');
-  for (const candidate of new Set([key(cleanName), key(baseName)])) {
-    const direct = byDistrict.get(`${candidate}|${district}`) ?? byName.get(candidate);
+  for (const label of new Set([cleanName, baseName])) {
+    const exact = key(label);
+    const direct = (district ? byDistrict.get(`${exact}|${district}`) : byName.get(exact));
     if (direct) return direct;
-    const alias = districtAliases.get(candidate);
-    if (alias && (!district || alias[1] === district)) {
-      const mapped = byDistrict.get(`${key(alias[0])}|${alias[1]}`);
-      if (mapped) return mapped;
-    }
-    if (candidate === 'akdanmark') return akLogo;
+    if (direct === null) continue;
+    const short = shortKey(label);
+    const alias = district ? aliasByDistrict.get(`${short}|${district}`) : aliasByName.get(short);
+    if (alias) return alias;
   }
 }
 
@@ -121,18 +107,17 @@ function key(name) {
 }
 
 export async function loadClubLogos() {
-  const officialImage = new Image();
-  officialImage.referrerPolicy = 'no-referrer';
-  officialImage.src = akLogo;
   try {
     const urls = new Set();
     for (const [name, district, url] of await loadData('club-logos.json')) {
       if (!/^https:\/\/blob\.api\.swehockey\.net\/blob\/[a-z\d.-]+$/i.test(url)) continue;
       urls.add(url);
       const club = key(name);
-      byDistrict.set(`${club}|${district}`, url);
-      if (!byName.has(club)) byName.set(club, url);
-      else if (byName.get(club) !== url) byName.set(club, null);
+      addUnique(byDistrict, `${club}|${district}`, url);
+      addUnique(byName, club, url);
+      const short = shortKey(name);
+      if (short) addUnique(aliasByDistrict, `${short}|${district}`, url);
+      addUnique(aliasByName, short, url);
     }
     void preloadLogos(urls);
   } catch {
@@ -158,7 +143,6 @@ export function teamBadge(name, district, showLogo = true) {
     badge.replaceChildren(image);
   }, { once: true });
   badge.append(image);
-  if (url === akLogo) image.src = url;
-  else void setLogoSource(image, url);
+  void setLogoSource(image, url);
   return badge;
 }

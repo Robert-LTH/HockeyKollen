@@ -6,6 +6,7 @@ const updates = new Map();
 const maxAge = 30 * 60000;
 let database;
 let registry;
+const selectedTeams = new Map();
 
 export function openStorage() {
   database ??= new Promise((resolve, reject) => {
@@ -72,10 +73,15 @@ export async function calendarTeams(entries) {
     const verified = known.find(team => team.rosters.includes(entry.path) && team.clubName === entry.team);
     const id = verified?.id ?? JSON.stringify([entry.path, entry.team]);
     if (!teams.has(id)) teams.set(id, {
-      id, clubId: verified?.clubKey ?? null, name: verified?.teamName ?? entry.team + " · " + entry.league,
+      id, clubId: verified?.clubKey ?? null, name: verified?.teamName ?? [entry.team, entry.league].filter(Boolean).join(" · "),
       clubName: entry.team, entries: [], calendars: verified?.calendars ?? []
     });
     teams.get(id).entries.push(entry);
+  }
+  for (const [id, team] of teams) {
+    const existing = selectedTeams.get(id);
+    const entries = [...new Map([...(existing?.entries ?? []), ...team.entries].map(entry => [entry.path, entry])).values()];
+    selectedTeams.set(id, { ...team, entries });
   }
   return [...teams.values()];
 }
@@ -106,14 +112,19 @@ function mergeCalendars(team, stored, transient = false) {
 
 async function* matchCalendars(game, id) {
   const [home, away] = game[1].split(' - ');
-  for (const team of await teamRegistry()) {
-    if (![home, away].includes(team.clubName) || !team.rosters.some(path => path.split('#')[0].endsWith('/' + id))) continue;
+  const known = new Map((await teamRegistry()).map(team => [team.id, { ...team, entries: team.rosters.map(path => ({ path })) }]));
+  for (const [teamId, team] of selectedTeams) {
+    const previous = known.get(teamId);
+    known.set(teamId, { ...previous, ...team, entries: [...(previous?.entries ?? []), ...team.entries] });
+  }
+  for (const team of known.values()) {
+    if (![home, away].includes(team.clubName) || !team.entries.some(entry => entry.path.split('#')[0].endsWith('/' + id))) continue;
     const calendars = await teamCalendars(team);
-    const roster = { ...team, entries: team.rosters.map(path => ({ path })) };
+    const roster = team;
     const candidate = { game, id, side: home === team.clubName ? 'Hemma' : 'Borta' };
     const matches = event => event.type === 'match' && matchingGame(event, localStart(event.start), roster, [candidate]);
     yield { calendars: calendars.filter(record => !record.disabled), matches,
-      disabled: calendars.some(record => record.builtIn && record.disabled) ? team.teamName : undefined };
+      disabled: calendars.some(record => record.builtIn && record.disabled) ? (team.teamName ?? team.name) : undefined };
   }
 }
 
@@ -125,7 +136,7 @@ export async function matchNotes(game, id, force = false) {
   for await (const { calendars, matches, disabled } of matchCalendars(game, id)) {
     disabledTeam ??= disabled;
     for (let record of calendars) {
-      if (record.builtIn) {
+      if (record.url) {
         try {
           const missing = !record.events.some(matches) && Date.now() - Date.parse(record.attemptedAt) > 60000;
           record = await syncCalendar(record, force || missing);

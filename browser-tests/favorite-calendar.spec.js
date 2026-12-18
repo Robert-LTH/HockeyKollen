@@ -1,8 +1,8 @@
 import { test, expect } from 'playwright/test';
 
 const name = 'Test, Robin'
-const team = 'Jonstorps IF IshF'
-const roster = '/Teams/Info/TeamRoster/21603#JON'
+const team = 'Testköpings HF'
+const roster = '/Teams/Info/TeamRoster/90003#TST'
 
 test('player card shows live games and finds opponents beyond the latest five completed games', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-12T12:00Z') });
@@ -23,18 +23,18 @@ test('player card shows live games and finds opponents beyond the latest five co
     const fetch = window.fetch.bind(window);
     window.fetch = (input, options) => {
       const url = new URL(String(input), location.href);
-      if (url.hostname === 'cal.laget.se' && url.pathname === '/JIFTeam11.ics') {
+      if (url.hostname === 'cal.laget.se' && url.pathname === '/TestkopingTeam11.ics') {
         return Promise.resolve(new Response(['BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT',
           'UID:500@laget.se', 'DTSTART:20261212T110000Z', 'DTEND:20261212T130000Z',
           'SUMMARY:Match ' + team + ' - Livemotståndet',
-          'DESCRIPTION:Samlingstid kl. 10:45\\nLäs mer om matchen\\nhttps://www.laget.se/JIFTeam11/Division/Game/1/500',
+          'DESCRIPTION:Samlingstid kl. 10:45\\nLäs mer om matchen\\nhttps://www.laget.se/TestkopingTeam11/Division/Game/1/500',
           'END:VEVENT', 'END:VCALENDAR'].join('\r\n')));
       }
       if (url.hostname !== 'stats.swehockey.se') return fetch(input, options);
-      if (url.pathname === '/ScheduleAndResults/Schedule/21603') return Promise.resolve(new Response(schedule));
-      if (url.pathname === '/ScheduleAndResults/Overview/21603') return Promise.resolve(new Response(overview));
+      if (url.pathname === '/ScheduleAndResults/Schedule/90003') return Promise.resolve(new Response(schedule));
+      if (url.pathname === '/ScheduleAndResults/Overview/90003') return Promise.resolve(new Response(overview));
       if (url.pathname === '/ScheduleAndResults/Schedule/21187') return Promise.resolve(new Response(friendlySchedule));
-      if (url.pathname === '/ScheduleAndResults/Live/21603') {
+      if (url.pathname === '/ScheduleAndResults/Live/90003') {
         return Promise.resolve(new Response(live.replace('Period 1 · 07:04', window.fixtureLivePhase || 'Period 1 · 07:04')));
       }
       if (/^\/Game\/LineUps\/50[1-6]$/.test(url.pathname)) return Promise.resolve(new Response(lineup));
@@ -47,7 +47,7 @@ test('player card shows live games and finds opponents beyond the latest five co
   const livePanel = favorite.locator('section:has(> h3:text-is("Spelarstatistik")) + section');
   await expect(livePanel.getByText('Livemotståndet')).toBeVisible();
   await expect(livePanel.locator('.match-live')).toHaveText('Period 1 · 07:04');
-  const calendarUrl = 'https://www.laget.se/JIFTeam11/Event/Month/2026/12#js-event-12-500';
+  const calendarUrl = 'https://www.laget.se/TestkopingTeam11/Event/Month/2026/12#js-event-12-500';
   await expect(favorite.locator('.upcoming-panel')).toHaveJSProperty('open', false);
   await expect(livePanel.getByLabel('Öppna kalenderpost')).toHaveAttribute('href', calendarUrl);
   await expect(livePanel.locator('.calendar-note')).toContainText('10:45');
@@ -105,7 +105,7 @@ test('favorites use the calendar for matches and team filtering', async ({ page 
     const fetch = window.fetch.bind(window);
     window.fetch = (input, options) => {
       const url = new URL(String(input), location.href);
-      if (url.pathname === '/matches/21603.json') {
+      if (url.pathname === '/matches/90003.json') {
         const date = offset => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
         return Promise.resolve(new Response(JSON.stringify([
           [date(-3), team + ' - Testmotståndet', '3 - 1', 'Ishallen', ''],

@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 
 const root = resolve('build');
@@ -13,12 +13,17 @@ createServer(async (request, response) => {
     if (pathname === '/index-data.json') {
       response.setHeader('Content-Type', 'application/json');
       response.end(JSON.stringify({
-        updated: '2026-12-12', clubs: [['Jonstorps IF IshF', 'Skåne', '']],
-        players: [['Test, Robin', 'Jonstorps IF IshF', 'U16', 'F', '/Teams/Info/TeamRoster/21603#JON']]
+        updated: '2026-12-12', clubs: [['Testköpings HF', 'Skåne', '']],
+        players: [['Test, Robin', 'Testköpings HF', 'U16', 'F', '/Teams/Info/TeamRoster/90003#TST']]
       }));
       return;
     }
-    if (pathname === '/data/calendars/jonstorps-if-2011.json') {
+    if (pathname === '/data/team-calendars.json') {
+      response.setHeader('Content-Type', 'application/json');
+      response.end(await readFile(new URL('./fixtures/team-calendars.json', import.meta.url)));
+      return;
+    }
+    if (pathname === '/data/calendars/testkopings-hf-2011.json') {
       response.setHeader('Content-Type', 'application/json');
       response.end(JSON.stringify({ syncedAt: '2026-12-12T12:00Z', events: [] }));
       return;
