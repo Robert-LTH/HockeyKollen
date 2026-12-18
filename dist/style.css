@@ -713,6 +713,7 @@ span.calendar-day { color: var(--muted); }
 }
 
 .match-series-names { display: flex; flex-wrap: wrap; gap: .25rem .5rem; font-size: .8rem; color: var(--ink); }
+.match-series-links { display: flex; flex-wrap: wrap; gap: .25rem .5rem; font-size: .8rem; margin-block: .35rem; }
 .match-series-name { border-inline-start: .2rem solid var(--league-color); padding-inline-start: .35rem; }
 .calendar-series-legend { border-top: 1px solid var(--line); padding-top: .35rem; }
 .calendar-series-legend[hidden] { display: none; }

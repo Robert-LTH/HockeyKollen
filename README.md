@@ -44,3 +44,5 @@ Kör `npm run build` efter datagenerering och publicera innehållet i `build/`. 
 `python3 refresh_history.py --help` visar hur säsongsdata kan genereras lokalt. Publika kalendersnapshots kan genereras separat med `node scripts/sync-calendars.mjs` enligt avsnittet ovan.
 
 Sök efter en klubb, välj säsong och öppna klubbkortet. Välj lag och serie och sedan en spelare ur Swehockeys trupp. Statistik och spelschema gäller den valda truppen. Spelade matcher kontrolleras mot laguppställningar. Spelare med samma namn i samma trupp kan inte väljas när de saknar en entydig identifierare.
+
+Vid Sites-publicering kan versionsnumret visas i appen genom att bygga med `VITE_APP_VERSION=<nästa Sites-version> npm run build` (standard för denna källversion är 82).
