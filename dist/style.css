@@ -957,3 +957,5 @@ details > summary.result { padding-inline-end: 6rem; }
 @media (prefers-reduced-motion: reduce) {
   .request-spinner { animation: none; }
 }
+
+.match-summary time.match-time-postponed { text-decoration: line-through; }

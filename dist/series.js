@@ -276,6 +276,7 @@ export function gameRow(game, note, seriesId, options = {}) {
 
   const time = element('time', matchTime(game, end, allDay));
   time.dateTime = date.replace(' ', 'T');
+  time.classList.toggle('match-time-postponed', isPostponed(game));
   const pairing = element('span', '', 'match-teams');
   const [home, away] = teams.split(' - ', 2);
   const homeSide = element('strong', '', 'team-name match-home');
@@ -433,6 +434,7 @@ export function gameRow(game, note, seriesId, options = {}) {
         // A schedule score can be partial. Only a fresh live row supplies a clock.
         renderScore(isPostponed(match) ? 'Uppskjuten' : match[2], '');
         if (isPostponed(match)) {
+          time.classList.add('match-time-postponed');
           tvLink?.remove(); tvStatus.textContent = '';
           actions.querySelector('.venue-link')?.remove();
           actions.querySelector('button[aria-label="Helskärm"]')?.remove();
