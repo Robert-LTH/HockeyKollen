@@ -244,7 +244,8 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     total.className = 'statistics-card statistics-total';
     const header = element('header', '');
     header.className = 'statistics-total-header';
-    const toggle = element('button', '', 'statistics-total-toggle');
+    const toggle = element('button', '');
+    toggle.className = 'statistics-total-toggle';
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', 'true');
     toggle.setAttribute('aria-label', 'Stäng Totalt');
