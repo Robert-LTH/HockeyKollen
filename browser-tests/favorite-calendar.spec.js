@@ -81,7 +81,7 @@ test('player card shows live games and finds opponents beyond the latest five co
   const selectedMatch = page.getByRole('button', { name: 'Vald match', exact: true });
   await expect(selectedMatch).toBeVisible();
   await friendlyOnly.uncheck();
-  const filter = played.getByRole('searchbox', { name: 'Filtrera matcher på lagnamn' });
+  const filter = played.getByRole('searchbox', { name: 'Filtrera händelser' });
   await filter.fill('aldre hc');
   await expect(played.getByText('Äldre HC', { exact: true })).toBeVisible();
   await expect(played.locator('.match-summary')).toContainText('Träningsmatcher U16');
@@ -124,7 +124,7 @@ test('favorites use the calendar for matches and team filtering', async ({ page 
 
   const calendar = favorite.locator('.upcoming-panel');
   await calendar.locator(':scope > summary').click();
-  const filter = calendar.getByRole('searchbox', { name: 'Filtrera matcher på lagnamn' });
+  const filter = calendar.getByRole('searchbox', { name: 'Filtrera händelser' });
   await filter.fill('testmotstandet');
   const matches = calendar.locator('.match-summary').filter({ hasText: 'Testmotståndet' });
   await expect(matches).toHaveCount(2);

@@ -570,7 +570,7 @@ async function collectSchedules(items, isCurrent, load, failed) {
 }
 
 function matchTeamFilter() {
-  const filterLabel = element('label', 'Filtrera matcher på lagnamn', 'match-team-filter');
+  const filterLabel = element('label', 'Filtrera händelser', 'match-team-filter');
   const teamFilter = element('input');
   teamFilter.type = 'search';
   teamFilter.autocomplete = 'off';
