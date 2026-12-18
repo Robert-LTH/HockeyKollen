@@ -12,7 +12,7 @@ import { calendarMatches, stockholmTime } from './calendar.js';
 import { currentSchedule, formatLivePhase, historicalSeries, readStandings, swehockey } from './swehockey-matches.js';
 import { findBroadcast, hockeyTv } from './hockey-tv.js';
 import { normalize, playerSearchLink } from './player-search.js';
-import { formatMatchPeriod, matchCalendar, matchPhase } from './match-calendar.js';
+import { formatMatchPeriod, matchCalendar, matchPhase, isPostponed } from './match-calendar.js';
 import { applyLeagueBackground, leagueColor, leagueLabel, renderLeagueLegend } from './league-colors.js';
 
 const schedules = new Map();
@@ -132,7 +132,7 @@ function broadcastIcon(card, game, status) {
   link.removeAttribute('target');
   let started = false;
   card.addEventListener('toggle', async () => {
-    if (!card.open || started) return;
+    if (!card.open || started || !link.isConnected) return;
     started = true;
     status.textContent = 'Söker sändning hos Svensk Hockey TV…';
     try {
@@ -172,12 +172,14 @@ try {
 } catch {
   // The selection can still be used while this page is open.
 }
+if (selectedMatch?.game && isPostponed(selectedMatch.game)) setSelectedMatch(null);
 if (selectedMatchButton) selectedMatchButton.hidden = !selectedMatch;
 selectedMatchButton?.addEventListener('click', () => {
   if (selectedMatch) openMatchView(selectedMatchButton);
 });
 
 function setSelectedMatch(match) {
+  if (match?.game && isPostponed(match.game)) match = null;
   selectedMatch = match;
   if (selectedMatchButton) selectedMatchButton.hidden = !match;
   try {
@@ -259,7 +261,8 @@ export function gameRow(game, note, seriesId, options = {}) {
   const { eventUrl, calendarVenue, archive = false, leagues = [], sourceLabel,
     fullscreen = false, end, side, calendarOnly, allDay, eventLabel } = options;
   let sources = options.sources ?? [];
-  const [date, teams, , venue, path, details] = game;
+  const [date, rawTeams, , venue, path, details] = game;
+  const teams = isPostponed(game) ? rawTeams.replace(/\bpostponed\b/gi, '').replace(/\s+/g, ' ').trim() : rawTeams;
   const key = `${seriesId ?? ''}|${matchKey(game)}`;
   const row = element('li', '', 'game-row');
   const labels = [...new Set(leagues)].filter(Boolean).sort((a, b) => a.localeCompare(b, 'sv'));
@@ -274,6 +277,7 @@ export function gameRow(game, note, seriesId, options = {}) {
 
   const time = element('time', matchTime(game, end, allDay));
   time.dateTime = date.replace(' ', 'T');
+  time.classList.toggle('match-time-postponed', isPostponed(game));
   const pairing = element('span', '', 'match-teams');
   const [home, away] = teams.split(' - ', 2);
   const homeSide = element('strong', '', 'team-name match-home');
@@ -312,7 +316,7 @@ export function gameRow(game, note, seriesId, options = {}) {
     } else liveBadge.remove();
     summary.setAttribute('aria-label', [teams, date, ...labels, sourceLabel, eventLabel, score, phase].filter(Boolean).join(' · '));
   }
-  renderScore(game[2], formatLivePhase(details));
+  renderScore(isPostponed(game) ? 'Uppskjuten' : game[2], formatLivePhase(details));
 
   const body = element('div', '', 'match-card-body');
   const location = venue?.trim() || calendarVenue?.trim();
@@ -328,8 +332,9 @@ export function gameRow(game, note, seriesId, options = {}) {
   }
   const tvStatus = element('small', '', 'match-tv-status');
   tvStatus.setAttribute('role', 'status');
-  if (!calendarOnly) actions.append(broadcastIcon(card, game, tvStatus));
-  if (location) actions.append(mapLink(location));
+  const tvLink = !calendarOnly && !isPostponed(game) ? broadcastIcon(card, game, tvStatus) : null;
+  if (tvLink) actions.append(tvLink);
+  if (location && !isPostponed(game)) actions.append(mapLink(location));
   const calendarSlot = document.createComment('Kalenderpost');
   actions.append(calendarSlot);
   function addCalendarLink(url) {
@@ -342,7 +347,7 @@ export function gameRow(game, note, seriesId, options = {}) {
   const status = element('small', '', 'match-refresh-status');
   status.setAttribute('role', 'status');
   if (!archive && seriesId) actions.append(refresh);
-  if (!fullscreen) {
+  if (!fullscreen && !isPostponed(game)) {
     const expand = fullscreenButton();
     expand.addEventListener('click', () => {
       setSelectedMatch({ title: teams, game, note, seriesId, options: { ...options, leagues: labels } });
@@ -428,7 +433,14 @@ export function gameRow(game, note, seriesId, options = {}) {
       }
       if (!match[5]?.live) {
         // A schedule score can be partial. Only a fresh live row supplies a clock.
-        renderScore(match[2], '');
+        renderScore(isPostponed(match) ? 'Uppskjuten' : match[2], '');
+        if (isPostponed(match)) {
+          time.classList.add('match-time-postponed');
+          tvLink?.remove(); tvStatus.textContent = '';
+          actions.querySelector('.venue-link')?.remove();
+          actions.querySelector('button[aria-label="Helskärm"]')?.remove();
+          if (selectedMatch?.game === game) setSelectedMatch(null);
+        }
         game[2] = match[2];
         game[5] = match[5];
         return true;

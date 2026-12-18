@@ -4,12 +4,13 @@ import { gameRow, getGames, seriesLabel } from './series.js';
 import { playerEvents } from './match-details.js';
 import { normalize } from './player-search.js';
 import { currentSchedule, swehockey } from './swehockey-matches.js';
+import { stockholmTime } from './calendar.js';
 
 const cache = new Map();
 const historicalCache = new Map();
 
 const skaterFields = [
-  ['GP', 'Matcher'], ['G', 'Mål'], ['A', 'Assist'], ['TP', 'Poäng'], ['PIM', 'Utvisningsminuter']
+  ['GP', 'Spelade matcher'], ['G', 'Mål'], ['A', 'Assist'], ['TP', 'Poäng'], ['PIM', 'Utvisningsminuter']
 ];
 const goalieFields = [
   ['GPI', 'Matcher i mål'], ['SVS%', 'Räddningsprocent'], ['GAA', 'Insläppta mål per 60 min'],
@@ -77,6 +78,15 @@ async function historicalRecord(id, anchorId, team, name, fresh) {
   return Object.keys(record).length ? record : undefined;
 }
 
+// Pages only includes the search index, not per-series match snapshots.
+// Fetch the schedule on demand for live players or when a local snapshot is absent.
+async function eventSchedule(id, { historical, live }) {
+  const fetchSchedule = async () => (await currentSchedule(id, stockholmTime(new Date()).slice(0, 10))).rows;
+  if (historical) return fetchSchedule();
+  if (live) return fetchSchedule().catch(() => getGames(id));
+  return getGames(id).catch(fetchSchedule);
+}
+
 async function showEvents(panel, sources, key, label, expected) {
   const status = element('p', 'Hämtar matchhändelser…');
   status.setAttribute('role', 'status');
@@ -85,10 +95,10 @@ async function showEvents(panel, sources, key, label, expected) {
   panel.replaceChildren(element('h6', label), status, list);
   const games = new Map();
   let failed = false;
-  await Promise.all(sources.map(async ({ id, team, historical, values, league }) => {
+  await Promise.all(sources.map(async ({ id, team, historical, live, values, league }) => {
     if (!(Number(values[key]) > 0)) return;
     try {
-      const rows = historical ? (await currentSchedule(id)).rows : await getGames(id);
+      const rows = await eventSchedule(id, { historical, live });
       for (const game of rows) {
         const [date, teams, score, , path] = game;
         if (score && path && teams.split(' - ').some(side => normalize(side) === normalize(team))) {
@@ -222,16 +232,23 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     const teammates = [...(rosters.get(entry.path)?.values() ?? [])];
     const matching = teammates.filter(person => person.name === player.name);
     let values;
+    let liveSource = live;
     if (matching.length === 1 && id) {
       if (historical || live) {
         values = await historicalRecord(id, entry.path.split('#')[1], entry.team, player.name, fresh);
       } else {
-        const teams = await loadSeries(id);
-        const team = Object.hasOwn(teams, entry.team) ? teams[entry.team] : {};
-        if (Object.hasOwn(team, player.name)) values = team[player.name];
+        try {
+          const teams = await loadSeries(id);
+          const team = Object.hasOwn(teams, entry.team) ? teams[entry.team] : {};
+          if (Object.hasOwn(team, player.name)) values = team[player.name];
+        } catch {
+          // Older indexed favorites must still work without generated statistics files.
+          liveSource = true;
+          values = await historicalRecord(id, entry.path.split('#')[1], entry.team, player.name, fresh);
+        }
       }
     }
-    return { id, league: entry.league, historical, name: player.name, team: entry.team, ambiguous: matching.length > 1, values };
+    return { id, league: entry.league, historical, live: liveSource, name: player.name, team: entry.team, ambiguous: matching.length > 1, values };
   });
   trackLoading(Promise.allSettled(requests)).then(outcomes => {
     const missing = outcomes.some(outcome => outcome.status === 'rejected');
@@ -260,7 +277,7 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     total.append(header, body);
     if (records.length) {
       const seriesLabel = records.length === 1 ? '1 serie eller grupp' : `${records.length} serier eller grupper`;
-      body.append(element('p', `Rapporterad statistik från ${seriesLabel}`));
+      body.append(element('p', `Vald spelare: ${player.name}`), element('p', `Rapporterad statistik från ${seriesLabel}`));
       appendMetrics(body, totalStatistics(records.map(record => record.values)), records);
     } else {
       body.append(element('p', 'Ingen rapporterad statistik att summera.'));
@@ -274,7 +291,7 @@ export function playerStatistics(player, rosters, { historical = false, live = f
     const heading = element('h5', 'Spelarstatistik i gruppen');
     const message = element('p', 'Laddar spelarstatistik…');
     message.setAttribute('role', 'status');
-    section.append(heading, message);
+    section.append(heading, element('p', `Vald spelare: ${player.name}`), message);
 
     const groupRequests = requests.filter((_, index) => entries[index].path.split('#')[0].endsWith(`/${id}`));
     Promise.allSettled(groupRequests).then(outcomes => {

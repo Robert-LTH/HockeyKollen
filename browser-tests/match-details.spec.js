@@ -94,3 +94,70 @@ test('match series label opens the card; external series links are in the body',
   await summary.press('Enter');
   await expect(card).not.toHaveAttribute('open', '');
 });
+
+test('Pages player statistics find live match events without generated per-series data', async ({ page }) => {
+  await page.goto('/HockeyKollen/');
+  await page.evaluate(async () => {
+    const { playerStatistics } = await import(new URL('player-statistics.js', document.baseURI).href);
+    const original = window.fetch.bind(window);
+    const statistics = '<a id="AAA"></a><table class="tblBorderNoPad"><tr><td><table class="tblContent">' +
+      '<tr><th>Name</th><th>GP</th><th>G</th><th>A</th><th>TP</th><th>PIM</th></tr>' +
+      '<tr><td>Test, Sam</td><td>1</td><td>1</td><td>0</td><td>1</td><td>2</td></tr></table></td></tr></table>';
+    const schedule = '<table id="groupStandingResultContent"><tr><td><div class="dateLink">2026-11-12 18:00</div></td>' +
+      '<td>AAA - BBB</td><td><a href="javascript:openonlinewindow(\'/Game/Events/99998\',\'\')">2 - 0</a></td><td>Ishallen</td></tr></table>';
+    const events = '<div id="groupStandingResultContent"><table><tr><th class="tdSubTitle"><h3>1st period</h3></th></tr>' +
+      '<tr><td>01:05</td><td>1-0 (EQ)</td><td>AAA</td><td>3. Test, Sam</td></tr>' +
+      '<tr><td>03:20</td><td>2 min</td><td>AAA</td><td>3. Test, Sam</td></tr></table></div>';
+    window.fetch = (input, options) => {
+      const url = String(input);
+      if (url.includes('player-stats/99998') || url.includes('matches/99998')) return Promise.resolve(new Response('', { status: 404 }));
+      if (url.includes('PlayersByTeam/99998')) return Promise.resolve(new Response(statistics));
+      if (url.includes('ScheduleAndResults/Schedule/99998')) return Promise.resolve(new Response(schedule));
+      if (url.includes('Game/Events/99998')) return Promise.resolve(new Response(events));
+      return original(input, options);
+    };
+    const path = '/Teams/Info/TeamRoster/99998#AAA';
+    const player = { name: 'Sam Test', entries: [{ team: 'AAA', path, league: 'Testserie' }] };
+    const rosters = new Map([[path, [player]]]);
+    const indexed = playerStatistics(player, rosters);
+    const live = playerStatistics(player, rosters, { live: true });
+    document.body.replaceChildren(indexed.total, live.total);
+  });
+  const cards = page.locator('.statistics-card');
+  await expect(cards).toHaveCount(2);
+  for (const card of await cards.all()) {
+    await card.getByRole('button', { name: /Utvisningsminuter/ }).click();
+    await expect(card.locator('li')).toHaveText([/03:20/]);
+    await card.getByRole('button', { name: /Mål/ }).click();
+    await expect(card.locator('li')).toHaveText([/01:05/]);
+    await expect(card.locator('.stat-events > p[role="status"]')).not.toContainText('Vissa matchuppgifter saknas');
+  }
+});
+
+
+test('postponed match is labeled and has no TV, map or fullscreen link', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-18T12:00:00Z'));
+  await page.goto('/?test');
+  const phase = await page.evaluate(async () => {
+    const { gameRow } = await import('/series.js');
+    const { matchPhase, matchCalendar } = await import('/match-calendar.js');
+    const pending = ['2026-12-19 18:00', 'AAA - BBB Postponed', 'Postponed', 'Ishallen', ''];
+    const normal = ['2027-01-09 18:00', 'AAA - BBB', '', 'Ishallen', ''];
+    const calendar = matchCalendar({ onPick: () => {} });
+    document.body.replaceChildren(calendar.panel, gameRow(pending, '', '99999', { archive: true }), gameRow(normal, '', '99999', { archive: true }));
+    calendar.setRows([pending, normal]);
+    return matchPhase(pending);
+  });
+  expect(phase).toBe('postponed');
+  const cards = page.locator('.match-card');
+  await cards.first().locator(':scope > summary').click();
+  await expect(cards.first().locator('.match-score')).toHaveText('Uppskjuten');
+  await expect(cards.first().locator('.match-teams')).not.toContainText('Postponed');
+  await expect(page.locator('[data-day="2026-12-19"] [data-phase="postponed"]')).toHaveCSS('background-color', 'rgb(244, 163, 64)');
+  await expect(cards.first().locator(':scope > summary time')).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(cards.last().locator(':scope > summary time')).toHaveCSS('text-decoration-line', 'none');
+  await expect(cards.first().locator('a[aria-label*="Svensk Hockey TV"]')).toHaveCount(0);
+  await expect(cards.first().locator('.venue-link, button[aria-label="Helskärm"]')).toHaveCount(0);
+  await expect(cards.first().locator('a[aria-label*="Swehockey"]')).toHaveCount(1);
+  await expect(cards.last().locator('a[aria-label*="Svensk Hockey TV"], .venue-link, button[aria-label="Helskärm"]')).toHaveCount(3);
+});

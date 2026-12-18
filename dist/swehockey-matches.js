@@ -53,12 +53,15 @@ export function readSchedule(page) {
     if (index < 0 || cells.length < index + 4) continue;
     const time = text(cells[index]);
     day = cells.slice(0, index + 1).map(text).join(' ').match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? day;
-    const pairing = text(cells[index + 1]);
+    const rawPairing = text(cells[index + 1]);
+    const score = text(cells[index + 2]);
+    const postponed = /\bpostponed\b/i.test(rawPairing) || /\bpostponed\b/i.test(score);
+    const pairing = rawPairing.replace(/\bpostponed\b/gi, '').replace(/\s+/g, ' ').trim();
     if (!day || !pairing.includes(' - ')) continue;
     const clock = time.match(/\d{2}:\d{2}/)?.[0];
     const sourceId = cells[index].querySelector('.dateLink .lnkTooltip')?.getAttribute('title');
-    games.push([clock ? `${day} ${clock}` : day, pairing, text(cells[index + 2]),
-      text(cells.at(-1)), eventsPath(row) ?? '', { sourceId }]);
+    games.push([clock ? `${day} ${clock}` : day, pairing, score,
+      text(cells.at(-1)), eventsPath(row) ?? '', { sourceId, ...(postponed ? { postponed: true } : {}) }]);
   }
   return games.sort((a, b) => a[0].localeCompare(b[0]));
 }
