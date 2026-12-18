@@ -585,7 +585,7 @@ function matchesTeamFilter(names, words) {
   });
 }
 
-export function setupMatchResults(panel, { showCalendar = false } = {}) {
+export function setupMatchResults(panel, { showCalendar = false, showPlayerNote = true } = {}) {
   const status = panel.querySelector('[role="status"]');
   const heading = element('h3');
   const teamsNote = element('p', 'Spelarträffar visar matcher för bekräftade lag och grupper i säsongens trupper.');
@@ -713,7 +713,7 @@ export function setupMatchResults(panel, { showCalendar = false } = {}) {
 
     heading.textContent = `Säsong ${seasonLabel(season)}`;
     heading.hidden = false;
-    teamsNote.hidden = !playerGroups.size;
+    teamsNote.hidden = !showPlayerNote || !playerGroups.size;
     renderRow = ({ game, id, leagues }) => gameRow(game, '', id, { archive: historical, leagues });
     allMatches = matches;
     if (calendar) {
@@ -1031,7 +1031,7 @@ function attachCalendarEvent(official, { event, team, provider }) {
   return true;
 }
 
-export function teamMatchCalendar(entries, { livePanel, player, playerName, clubPaths, refreshAll }) {
+export function teamMatchCalendar(entries, { livePanel, player, playerName, clubPaths, refreshAll, season, discoverOnRefresh = true }) {
   const panel = element('details', '', 'series-panel upcoming-panel');
   const title = element('summary', player ? 'Kalender för spelarens lag' : 'Matchkalender', 'series-heading');
   const status = element('p', 'Laddar matcher…');
@@ -1091,7 +1091,8 @@ export function teamMatchCalendar(entries, { livePanel, player, playerName, club
       const { league, teams } = series.get(id);
       if (fetchedAt > checkedAt) checkedAt = fetchedAt;
       for (const game of rows) {
-        const [, pairing, score, , , details] = game;
+        const [date, pairing, score, , , details] = game;
+        if (season !== undefined && seasonStart(date) !== season) continue;
         const [home, away] = pairing.split(' - ', 2);
         if (!teams.has(home) && !teams.has(away)) continue;
         const key = matchKey(game);
@@ -1151,7 +1152,8 @@ export function teamMatchCalendar(entries, { livePanel, player, playerName, club
     try {
       await loadInitial();
       const updateFeed = settings.refresh(true);
-      const discovery = await discoverCalendarEntries(entries, clubPaths, playerName);
+      const discovery = discoverOnRefresh
+        ? await discoverCalendarEntries(entries, clubPaths, playerName) : { entries, incomplete: false };
       discoveryIncomplete = discovery.incomplete;
       for (const [id, group] of seriesForEntries(discovery.entries)) {
         const previous = series.get(id);

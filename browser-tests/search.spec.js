@@ -44,7 +44,12 @@ test('select a club, season, team and player without a national player index', a
     const pages = {
       '/': '<a href="/District/Test">Test</a>',
       '/District/Test': '<select><option value="' + club + '">Example HC</option></select>',
-      [club]: '<h1>Example HC</h1>',
+      [club]: '<h1>Example HC</h1><a href="/ScheduleAndResults/Overview/124">Grupp B</a>',
+      '/Teams/Info/TeamRoster/124': '<h1>Grupp B</h1><a id="BBB"></a><table class="tblBorderNoPad">' +
+        '<tr><th class="tdTitle">Example HC B</th></tr></table>',
+      '/ScheduleAndResults/Schedule/124': '<table id="groupStandingResultContent"><tr><td>' +
+        '<span class="dateLink">2026-12-21 12:00</span></td><td>Example HC B - Lag B</td>' +
+        '<td></td><td>Ishallen</td></tr></table>',
       '/Teams/Info/TeamRoster/123': '<h1>Grupp A</h1><a id="AAA"></a><table class="tblBorderNoPad">' +
         '<tr><th class="tdTitle">Example HC</th></tr><tr><td>1</td><td><strong>Test, Robin</strong></td><td></td><td>F</td></tr></table>',
       '/Teams/Info/PlayersByTeam/123': '<a id="AAA"></a><table class="tblBorderNoPad"><tr><td><table class="tblContent">' +
@@ -53,7 +58,9 @@ test('select a club, season, team and player without a national player index', a
         '<tr><td><div class="lineUpPlayer">Robin Test</div></td></tr></table>',
       '/ScheduleAndResults/Schedule/123': '<table id="groupStandingResultContent"><tr><td>' +
         '<span class="dateLink">2026-12-10 12:00</span></td><td>Example HC - Other HC</td>' +
-        '<td><a href="/Game/Events/500">2 - 1</a></td><td>Ishallen</td></tr></table>',
+        '<td><a href="/Game/Events/500">2 - 1</a></td><td>Ishallen</td></tr><tr><td>' +
+        '<span class="dateLink">2026-12-20 12:00</span></td><td>Example HC - Lag A</td>' +
+        '<td></td><td>Ishallen</td></tr></table>',
     };
     window.fetch = (input, options) => {
       const url = new URL(String(input), location.href);
@@ -70,7 +77,18 @@ test('select a club, season, team and player without a national player index', a
   await page.getByLabel('Säsong', { exact: true }).selectOption('2026');
   await input.fill('Example');
   await page.locator('#results summary').click();
-  await page.getByLabel('Lag och serie').selectOption({ label: 'Example HC · Grupp A' });
+  const calendar = page.locator('#results .club-match-calendar');
+  const teams = page.getByLabel('Lag och serie');
+  await calendar.locator('summary').first().click();
+  await expect(calendar.getByText('Lag A', { exact: true })).toBeVisible();
+  await expect(calendar.getByText('Lag B', { exact: true })).toBeVisible();
+  await teams.selectOption({ label: 'Example HC · Grupp A' });
+  await expect(calendar.getByText('Lag A', { exact: true })).toBeVisible();
+  await expect(calendar.getByText('Lag B', { exact: true })).toHaveCount(0);
+  await teams.selectOption({ label: 'Alla lag' });
+  await expect(calendar.getByText('Lag A', { exact: true })).toBeVisible();
+  await expect(calendar.getByText('Lag B', { exact: true })).toBeVisible();
+  await teams.selectOption({ label: 'Example HC · Grupp A' });
   await page.getByLabel('Spelare i truppen').selectOption({ label: 'Robin Test' });
   await expect(page.getByRole('heading', { name: 'Spelarstatistik', exact: true })).toBeVisible();
   await expect(page.getByText('Rapporterad statistik från 1 serie eller grupp')).toBeVisible();

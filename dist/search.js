@@ -148,8 +148,12 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
       details.append(mountSavedPlayer(row.roster, currentSeason));
       return;
     }
-    if (row.type === 'clubs' && row.clubPaths.length) {
-      details.append(mountClubPlayers(row.clubPaths[0], selectedSeason, currentSeason, rosterFavoriteButton));
+    const hasClubCalendar = row.type === 'clubs' && row.clubPaths.length > 0;
+    if (hasClubCalendar) {
+      details.append(mountClubPlayers(row.clubPaths[0], selectedSeason, currentSeason, rosterFavoriteButton, {
+        open: restored?.calendarOpen === true,
+        refreshAll: restored?.calendarOpen && restoredSearch.refresh
+      }));
     }
     const historical = selectedSeason !== currentSeason;
     const currentPlayer = row.type === 'players' && !historical ? currentPlayers.get(row.identity) : undefined;
@@ -194,7 +198,7 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
         details.append(seriesList(player.entries, historicalRosters));
       });
     }
-    if (!historical) {
+    if (!historical && !hasClubCalendar) {
       const calendar = teamMatchCalendar(row.type === 'players' ? currentPlayer?.entries ?? [] : row.entries, {
         livePanel,
         player: row.type === 'players',
@@ -205,7 +209,7 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
       details.append(calendar);
       if (restored?.calendarOpen) calendar.open = true;
     }
-    if (historical) {
+    if (historical && !hasClubCalendar) {
       const panel = document.createElement('details');
       panel.className = 'series-panel favorite-match-season';
       const title = 'Matchkalender för vald säsong';
