@@ -5,6 +5,7 @@ export interface Card {
   name: string
   details: string
   club: boolean
+  fixedSeason?: boolean
   saved: boolean
   toggle: () => void
   mount: (details: HTMLDetailsElement, season: HTMLSelectElement | null) => void
@@ -18,14 +19,14 @@ function ResultCard({ card, favorite }: { card: Card, favorite: boolean }) {
   }, [card.mount])
 
   return (
-    <li className={favorite ? 'search-hit has-favorite-season' : 'search-hit'}>
+    <li className={favorite && !card.fixedSeason ? 'search-hit has-favorite-season' : 'search-hit'}>
       <details className="player-details" ref={panel} data-result-identity={card.id}>
         <summary className={card.club ? 'result club' : 'result'}>
           <span><strong>{card.name}</strong><small>{card.details}</small></span>
           {(!favorite || card.club) && <span className="kind">{card.club ? 'Klubb' : 'Spelare'}</span>}
         </summary>
       </details>
-      {favorite && (
+      {favorite && !card.fixedSeason && (
         <label className="search-season favorite-season">Vald säsong
           <select ref={season} aria-label="Vald säsong" />
         </label>

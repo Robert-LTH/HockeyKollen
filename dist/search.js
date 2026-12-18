@@ -1,4 +1,4 @@
-import { clubDirectory, mountClubPlayers } from './club-players.js';
+import { clubDirectory, mountClubPlayers, mountSavedPlayer } from './club-players.js';
 import { discoverCalendarEntries } from './calendar-refresh.js';
 import { stockholmTime } from './calendar.js';
 import { loadClubLogos, teamBadge } from './club-logos.js';
@@ -83,6 +83,8 @@ const favoriteSeasons = new Map();
 let limit = 30;
 
 function favoriteMatches(saved, row) {
+  if (saved.roster || row.roster) return saved.roster && row.roster
+    && rosterKey(saved.roster) === rosterKey(row.roster);
   if (saved.type !== row.type || saved.name !== row.name) return false;
   if (row.type === 'clubs') return saved.district === row.details;
   return (!!indexDigest && saved.indexDigest === indexDigest && saved.identity != null && saved.identity === row.identity)
@@ -91,6 +93,11 @@ function favoriteMatches(saved, row) {
 
 function renderFavorites() {
   const selected = favorites.flatMap(saved => {
+    if (saved.roster) {
+      const { name, entry, year } = saved.roster;
+      return [{ name, type: 'players', details: entry.team + ' · ' + seasonLabel(year),
+        entries: [], roster: saved.roster, identity: rosterKey(saved.roster) }];
+    }
     const match = rows?.find(row => favoriteMatches(saved, row))
       ?? [...(archivesBySeason.get(saved.season)?.people.values() ?? [])].find(row => favoriteMatches(saved, row));
     return match ? [match] : [];
@@ -107,6 +114,7 @@ function resultIdentity(row) {
 function resultCard(row, section = 'results', keepOpen = false) {
   return {
     id: resultIdentity(row), name: row.name, details: row.details, club: row.type === 'clubs',
+    fixedSeason: !!row.roster,
     saved: favoriteIndex(row) >= 0,
     toggle: () => toggleFavorite(row, section),
     mount: (details, seasonSelect) => mountDetails(row, section, keepOpen, details, seasonSelect)
@@ -131,13 +139,17 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
   let renderedSeason;
   let statisticsPanel;
   function renderSeason() {
-    const selectedSeason = favoriteSeasons.get(details.dataset.viewKey) ?? Number(season.value);
+    const selectedSeason = row.roster?.year ?? favoriteSeasons.get(details.dataset.viewKey) ?? Number(season.value);
     if (favoriteSeason) favoriteSeason.value = String(selectedSeason);
     if (!details.open || renderedSeason === selectedSeason) return;
     renderedSeason = selectedSeason;
     while (link.nextSibling) link.nextSibling.remove();
+    if (row.roster) {
+      details.append(mountSavedPlayer(row.roster, currentSeason));
+      return;
+    }
     if (row.type === 'clubs' && row.clubPaths.length) {
-      details.append(mountClubPlayers(row.clubPaths[0], selectedSeason, currentSeason));
+      details.append(mountClubPlayers(row.clubPaths[0], selectedSeason, currentSeason, rosterFavoriteButton));
     }
     const historical = selectedSeason !== currentSeason;
     const currentPlayer = row.type === 'players' && !historical ? currentPlayers.get(row.identity) : undefined;
@@ -263,6 +275,24 @@ function mountDetails(row, section, keepOpen, details, favoriteSeason) {
   if (restored || keepOpen) details.open = true;
 }
 
+const rosterKey = ({ name, entry, year }) => JSON.stringify([name, entry.path, year]);
+
+function rosterFavoriteButton(roster) {
+  const row = { name: roster.name, type: 'players', roster, entries: [], identity: rosterKey(roster) };
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'submit';
+  button.dataset.rosterFavorite = rosterKey(roster);
+  button.addEventListener('click', () => toggleFavorite(row, 'results'));
+  updateRosterButton(button, favoriteIndex(row) >= 0);
+  return button;
+}
+
+function updateRosterButton(button, saved) {
+  button.setAttribute('aria-pressed', String(saved));
+  button.textContent = saved ? 'Ta bort spelarfavorit' : 'Spara spelare som favorit';
+}
+
 function favoriteIndex(row) {
   return favorites.findIndex(item => favoriteMatches(item, row));
 }
@@ -270,6 +300,7 @@ function favoriteIndex(row) {
 function toggleFavorite(row, section) {
   const existing = favoriteIndex(row);
   const record = {
+    roster: row.roster,
     name: row.name, type: row.type, district: row.details,
     paths: row.type === 'players' ? row.entries.map(entry => entry.path) : [],
     identity: row.identity,
@@ -284,6 +315,11 @@ function toggleFavorite(row, section) {
     return;
   }
   favorites = next;
+  if (row.roster) {
+    for (const button of document.querySelectorAll('[data-roster-favorite]')) {
+      if (button.dataset.rosterFavorite === rosterKey(row.roster)) updateRosterButton(button, existing < 0);
+    }
+  }
   const restoreFocus = section === 'favorites' && document.activeElement?.classList.contains('favorite-toggle');
   renderFavorites();
   view.saved(resultIdentity(row), existing < 0);

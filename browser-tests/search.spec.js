@@ -77,4 +77,13 @@ test('select a club, season, team and player without a national player index', a
   const played = page.locator('.recent-panel');
   await played.locator('summary').first().click();
   await expect(played.getByText('Other HC', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Spara spelare som favorit' }).click();
+  await expect(page.getByRole('button', { name: 'Ta bort spelarfavorit' })).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  const favorite = page.locator('#favorite-results').getByText('Robin Test', { exact: true });
+  await favorite.click();
+  await expect(page.locator('#favorite-results').getByText('Rapporterad statistik från 1 serie eller grupp')).toBeVisible();
+  await page.getByRole('button', { name: 'Favorit · Robin Test' }).click();
+  await expect(page.locator('#favorites')).toBeHidden();
+
 });
